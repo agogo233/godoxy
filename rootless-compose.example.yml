@@ -2,7 +2,7 @@
 services:
   socket-proxy:
     container_name: socket-proxy
-    image: ghcr.io/yusing/socket-proxy:latest
+    image: ghcr.io/agogo233/socket-proxy:latest
     environment:
       - ALLOW_START=1
       - ALLOW_STOP=1
@@ -21,7 +21,7 @@ services:
     networks:
       - godoxy
   app:
-    image: ghcr.io/yusing/godoxy:${TAG:-latest}
+    image: ghcr.io/agogo233/godoxy:${TAG:-latest}
     container_name: godoxy-proxy
     restart: always
     env_file: .env

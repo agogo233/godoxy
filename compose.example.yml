@@ -2,7 +2,7 @@
 services:
   socket-proxy:
     container_name: socket-proxy
-    image: ghcr.io/yusing/socket-proxy:latest
+    image: ghcr.io/agogo233/socket-proxy:latest
     environment:
       - ALLOW_START=1
       - ALLOW_STOP=1
@@ -21,7 +21,7 @@ services:
     ports:
       - ${LISTEN_ADDR:?set LISTEN_ADDR in .env}:2375
   app:
-    image: ghcr.io/yusing/godoxy:${TAG:?set TAG in .env}
+    image: ghcr.io/agogo233/godoxy:${TAG:?set TAG in .env}
     container_name: godoxy-proxy
     restart: always
     network_mode: host # do not change this
