@@ -1,0 +1,64 @@
+---
+# GoDoxy worker node agent for a multi-node deployment.
+#
+# Deploy one copy on every machine whose containers should be proxied by the
+# main node (compose.main.yml). The main node reaches this agent on 8890/tcp
+# and 8890/udp using mutual TLS. Images are linux/amd64 only.
+#
+# IMPORTANT: AGENT_CA_CERT and AGENT_SSL_CERT are per-agent mTLS credentials.
+# Do NOT write them by hand. Generate them from the main node WebUI:
+#   Servers -> Add agent -> (host, port 8890, runtime) -> copy the emitted compose.
+# The generated snippet already contains the correct certificate values.
+#
+# Same-LAN deployments can connect directly; no extra port forwarding is needed
+# as long as 8890/tcp+udp is reachable from the main node. On this worker:
+#   - allow inbound 8890/tcp AND 8890/udp from the main node (UDP is easy to miss);
+#   - AGENT_PORT must equal the port entered when adding this agent;
+#   - AGENT_NAME should match the name used when adding this agent;
+#   - GHCR packages are public; otherwise run `docker login ghcr.io` here.
+services:
+  agent:
+    image: ghcr.io/agogo233/godoxy-agent:latest
+    container_name: godoxy-agent
+    restart: always
+    network_mode: host # do not change this (Docker runtime)
+    environment:
+      DOCKER_SOCKET: "/var/run/docker.sock"
+      RUNTIME: "docker"
+      AGENT_NAME: "worker-1" # must match the name used when adding this agent
+      AGENT_PORT: "8890" # must match the port used when adding this agent
+      AGENT_CA_CERT: "<paste from WebUI Add agent>"
+      AGENT_SSL_CERT: "<paste from WebUI Add agent>"
+      # Optional: use the agent as a Docker socket proxy on this worker.
+      # Leave empty to disable; set e.g. 127.0.0.1:2375 to enable.
+      LISTEN_ADDR: ""
+      POST: false
+      ALLOW_RESTARTS: false
+      ALLOW_START: false
+      ALLOW_STOP: false
+      AUTH: false
+      BUILD: false
+      COMMIT: false
+      CONFIGS: false
+      CONTAINERS: false
+      DISTRIBUTION: false
+      EVENTS: true
+      EXEC: false
+      GRPC: false
+      IMAGES: false
+      INFO: false
+      NETWORKS: false
+      NODES: false
+      PING: true
+      PLUGINS: false
+      SECRETS: false
+      SERVICES: false
+      SESSION: false
+      SWARM: false
+      SYSTEM: false
+      TASKS: false
+      VERSION: true
+      VOLUMES: false
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/app/data

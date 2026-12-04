@@ -14,8 +14,9 @@ var (
 )
 
 const (
-	DockerImageProduction = "ghcr.io/yusing/godoxy-agent:latest"
-	DockerImageNightly    = "ghcr.io/yusing/godoxy-agent:nightly"
+	DockerImageProduction = "ghcr.io/agogo233/godoxy-agent:latest"
+	// The fork does not currently publish a :nightly image; fall back to latest.
+	DockerImageNightly = DockerImageProduction
 )
 
 func (c *AgentComposeConfig) Generate() (string, error) {
