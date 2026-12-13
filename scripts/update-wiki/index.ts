@@ -20,6 +20,7 @@ const excludedReadmeRoots = [
   "internal/go-oidc/",
   "internal/gopsutil/",
   "scripts/",
+  "tools/shadowtree/",
   "webui/",
   "wiki/",
 ];
