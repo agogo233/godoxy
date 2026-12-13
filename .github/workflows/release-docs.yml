@@ -62,7 +62,9 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           pin="$(git show "refs/tags/$TAG:wiki/.upstream-sha" 2>/dev/null | tr -d '[:space:]' || true)"
-          [[ -n "$pin" ]] || pin="$(git rev-parse --verify "refs/tags/$TAG:wiki" 2>/dev/null || true)"
+          if [[ -z "$pin" && "$(git cat-file -t "refs/tags/$TAG:wiki" 2>/dev/null || true)" == commit ]]; then
+            pin="$(git rev-parse --verify "refs/tags/$TAG:wiki" 2>/dev/null || true)"
+          fi
           if [[ -z "$pin" ]]; then
             echo "::error::That stable tag does not exist or has no root wiki pin."
             exit 1
