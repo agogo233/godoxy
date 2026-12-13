@@ -4,9 +4,10 @@ on:
   push:
     tags:
       - v*
-    paths:
-      - ".shadowtree.toml"
-      - "agent/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -22,7 +23,7 @@ jobs:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
     permissions:
-      contents: write
+      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -36,8 +37,8 @@ jobs:
         run: |
           go mod verify
           go mod tidy -diff
-      - name: Install Shadowtree
-        run: go install github.com/yusing/shadowtree/cmd/shadowtree@latest
+      - name: Build Shadowtree
+        run: mkdir -p "$(go env GOPATH)/bin" && cd tools/shadowtree && go build -o "$(go env GOPATH)/bin/shadowtree" ./cmd/shadowtree
       - name: Build
         run: |
           shadowtree build component=agent name=${{ matrix.binary_name }}
@@ -49,8 +50,31 @@ jobs:
         with:
           name: ${{ matrix.binary_name }}
           path: bin/${{ matrix.binary_name }}
+
+  release:
+    name: Publish release assets
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Verify release assets
+        run: |
+          test -s release-assets/godoxy-agent-linux-amd64
+          test -s release-assets/godoxy-agent-linux-arm64
+      - name: Generate checksums
+        working-directory: release-assets
+        run: sha256sum godoxy-agent-* > SHA256SUMS
       - name: Upload to release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: bin/${{ matrix.binary_name }}
+          files: |
+            release-assets/godoxy-agent-linux-amd64
+            release-assets/godoxy-agent-linux-arm64
+            release-assets/SHA256SUMS

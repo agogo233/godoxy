@@ -6,10 +6,11 @@ HEALTHCHECK NONE
 # trunk-ignore(hadolint/DL3018)
 RUN apk add --no-cache tzdata libcap-setcap
 
-ARG SHADOWTREE_VERSION=latest
+COPY tools/shadowtree ./tools/shadowtree
 RUN --mount=type=cache,target=/root/.cache/go-build \
-  --mount=type=cache,target=/root/go/pkg/mod \
-  CGO_ENABLED=0 go install github.com/yusing/shadowtree/cmd/shadowtree@${SHADOWTREE_VERSION}
+  --mount=type=cache,target=/go/pkg/mod \
+  test -f tools/shadowtree/go.mod && cd tools/shadowtree && \
+  CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /usr/local/bin/shadowtree ./cmd/shadowtree
 
 # Stage 2: frontend-base
 FROM go-base AS frontend-base

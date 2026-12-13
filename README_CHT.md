@@ -44,7 +44,7 @@
 2. 在目錄內運行安裝腳本，或[手動安裝](#手動安裝)
 
    ```shell
-   /bin/sh -c "$(curl -fsSL https://raw.githubusercontent.com/yusing/godoxy/main/scripts/setup.sh)"
+   /bin/sh -c "$(curl -fsSL https://raw.githubusercontent.com/agogo233/godoxy/main/scripts/setup.sh)"
    ```
 
 3. 從產生的 `compose.yml` 啟動 Docker Compose 服務：
@@ -157,28 +157,28 @@ routes:
 更新：
 
 ```bash
-sh -c "$(curl -fsSL https://github.com/yusing/godoxy/raw/refs/heads/main/scripts/install-agent.sh)" -- update
+sh -c "$(curl -fsSL https://github.com/agogo233/godoxy/raw/refs/heads/main/scripts/install-agent.sh)" -- update
 ```
 
 卸載：
 
 ```bash
-sh -c "$(curl -fsSL https://github.com/yusing/godoxy/raw/refs/heads/main/scripts/install-agent.sh)" -- uninstall
+sh -c "$(curl -fsSL https://github.com/agogo233/godoxy/raw/refs/heads/main/scripts/install-agent.sh)" -- uninstall
 ```
 
 ## 手動安裝
 
 1. 建立 `config` 目錄，然後將 `config.example.yml` 下載到 `config/config.yml`
 
-   `mkdir -p config && wget https://raw.githubusercontent.com/yusing/godoxy/main/config.example.yml -O config/config.yml`
+   `mkdir -p config && wget https://raw.githubusercontent.com/agogo233/godoxy/main/config.example.yml -O config/config.yml`
 
 2. 將 `.env.example` 下載到 `.env`
 
-   `wget https://raw.githubusercontent.com/yusing/godoxy/main/.env.example -O .env`
+   `wget https://raw.githubusercontent.com/agogo233/godoxy/main/.env.example -O .env`
 
 3. 將 `compose.example.yml` 下載到 `compose.yml`
 
-   `wget https://raw.githubusercontent.com/yusing/godoxy/main/compose.example.yml -O compose.yml`
+   `wget https://raw.githubusercontent.com/agogo233/godoxy/main/compose.example.yml -O compose.yml`
 
 ### 資料夾結構
 
@@ -203,15 +203,15 @@ sh -c "$(curl -fsSL https://github.com/yusing/godoxy/raw/refs/heads/main/scripts
 
 ## 從原始碼編譯
 
-1. 克隆儲存庫 `git clone https://github.com/yusing/godoxy --depth=1`
+1. 克隆儲存庫 `git clone https://github.com/agogo233/godoxy --depth=1`，並用 `git submodule update --init --recursive` 初始化子模組
 
-2. 如果尚未安裝，請安裝/升級 [go (>=1.22)](https://go.dev/doc/install) 和 [`shadowtree`](https://github.com/yusing/shadowtree)
+2. 如果尚未安裝，請安裝/升級 [Go (>=1.27)](https://go.dev/doc/install)。`shadowtree` 已作為 `tools/shadowtree` 子模組內建，無需單獨安裝。
 
-3. 如果之前編譯過（go < 1.22），請使用 `go clean -cache` 清除快取
+3. 如果之前編譯過，請使用 `go clean -cache` 清除快取
 
-4. 使用 `shadowtree mod-tidy` 獲取依賴
+4. 從子模組建置 `shadowtree` 命令列工具：`mkdir -p bin && go build -C tools/shadowtree -o "$PWD/bin/shadowtree" ./cmd/shadowtree`
 
-5. 使用 `shadowtree build` 編譯二進制檔案
+5. 建置二進制檔案：`./bin/shadowtree build`
 
 ## Star History
 

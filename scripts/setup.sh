@@ -67,10 +67,52 @@ fi
 echo "Using ${DOWNLOAD_TOOL} for downloads"
 
 # Environment variables with defaults
-REPO="yusing/godoxy"
+REPO="${REPO:-agogo233/godoxy}"
 BRANCH=${BRANCH:-main}
 REPO_URL="https://github.com/$REPO"
 BASE_URL="${REPO_URL}/raw/${BRANCH}"
+
+# Integrity manifest for downloaded templates (enforced when present)
+TEMPLATES_SHA=$(mktemp "${TMPDIR:-/tmp}/godoxy-templates.XXXXXX") || exit 1
+trap 'rm -f "$TEMPLATES_SHA"' EXIT HUP INT TERM
+
+sha256_of() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | awk '{print $1}'
+	else
+		openssl dgst -sha256 "$1" | awk '{print $NF}'
+	fi
+}
+
+fetch_templates_sha() {
+	if $DOWNLOAD_CMD "$TEMPLATES_SHA" "${BASE_URL}/scripts/templates.sha256" 2>/dev/null; then
+		echo "Loaded template checksum manifest"
+	else
+		rm -f "$TEMPLATES_SHA"
+		echo "Warning: template checksum manifest unavailable, skipping integrity verification"
+	fi
+}
+
+verify_download() {
+	local _rf _of _want _got
+	_rf=$1
+	_of=$2
+	[ -f "$TEMPLATES_SHA" ] || return 0
+	_want=$(awk -v f="$_rf" '$2 == f || $2 == "*"f { print $1 }' "$TEMPLATES_SHA")
+	if [ -z "$_want" ]; then
+		echo "Error: no checksum entry for \"${_rf}\" in template manifest"
+		rm -f "$_of"
+		exit 1
+	fi
+	_got=$(sha256_of "$_of")
+	if [ "$_want" != "$_got" ]; then
+		echo "Error: checksum mismatch for \"${_rf}\" (expected ${_want}, got ${_got})"
+		rm -f "$_of"
+		exit 1
+	fi
+}
+
+fetch_templates_sha
 
 # Config paths
 CONFIG_BASE_PATH="config"
@@ -131,6 +173,7 @@ fetch_file() {
 		rm -f "$_of"
 		exit 1
 	fi
+	verify_download "$_rf" "$_of"
 	echo "Done"
 }
 

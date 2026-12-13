@@ -44,7 +44,7 @@ Configure Wildcard DNS Record(s) to point to machine running `GoDoxy`, e.g.
 2. Run setup script inside the directory, or [set up manually](#manual-setup)
 
    ```shell
-   /bin/sh -c "$(curl -fsSL https://raw.githubusercontent.com/yusing/godoxy/main/scripts/setup.sh)"
+   /bin/sh -c "$(curl -fsSL https://raw.githubusercontent.com/agogo233/godoxy/main/scripts/setup.sh)"
    ```
 
 3. Start the docker compose service from generated `compose.yml`:
@@ -157,28 +157,28 @@ Installer supports both systemd and Alpine/OpenRC (`rc-service`) hosts.
 Update:
 
 ```bash
-sh -c "$(curl -fsSL https://github.com/yusing/godoxy/raw/refs/heads/main/scripts/install-agent.sh)" -- update
+sh -c "$(curl -fsSL https://github.com/agogo233/godoxy/raw/refs/heads/main/scripts/install-agent.sh)" -- update
 ```
 
 Uninstall:
 
 ```bash
-sh -c "$(curl -fsSL https://github.com/yusing/godoxy/raw/refs/heads/main/scripts/install-agent.sh)" -- uninstall
+sh -c "$(curl -fsSL https://github.com/agogo233/godoxy/raw/refs/heads/main/scripts/install-agent.sh)" -- uninstall
 ```
 
 ## Manual Setup
 
 1. Make `config` directory then grab `config.example.yml` into `config/config.yml`
 
-   `mkdir -p config && wget https://raw.githubusercontent.com/yusing/godoxy/main/config.example.yml -O config/config.yml`
+   `mkdir -p config && wget https://raw.githubusercontent.com/agogo233/godoxy/main/config.example.yml -O config/config.yml`
 
 2. Grab `.env.example` into `.env`
 
-   `wget https://raw.githubusercontent.com/yusing/godoxy/main/.env.example -O .env`
+   `wget https://raw.githubusercontent.com/agogo233/godoxy/main/.env.example -O .env`
 
 3. Grab `compose.example.yml` into `compose.yml`
 
-   `wget https://raw.githubusercontent.com/yusing/godoxy/main/compose.example.yml -O compose.yml`
+   `wget https://raw.githubusercontent.com/agogo233/godoxy/main/compose.example.yml -O compose.yml`
 
 ### Folder structure
 
@@ -203,15 +203,15 @@ sh -c "$(curl -fsSL https://github.com/yusing/godoxy/raw/refs/heads/main/scripts
 
 ## Build from source
 
-1. Clone the repository `git clone https://github.com/yusing/godoxy --depth=1`
+1. Clone the repository `git clone https://github.com/agogo233/godoxy --depth=1` and initialize submodules with `git submodule update --init --recursive`
 
-2. Install / Upgrade [go (>=1.22)](https://go.dev/doc/install) and [`shadowtree`](https://github.com/yusing/shadowtree) if not already
+2. Install / Upgrade [Go (>=1.27)](https://go.dev/doc/install). `shadowtree` is vendored as the `tools/shadowtree` submodule, so no separate install is needed.
 
-3. Clear cache if you have built this before (go < 1.22) with `go clean -cache`
+3. Clear cache if you have built this before with `go clean -cache`
 
-4. Get dependencies with `shadowtree mod-tidy`
+4. Build the `shadowtree` CLI from the submodule: `mkdir -p bin && go build -C tools/shadowtree -o "$PWD/bin/shadowtree" ./cmd/shadowtree`
 
-5. Build binary with `shadowtree build`
+5. Build the binaries: `./bin/shadowtree build`
 
 ## Star History
 

@@ -11,6 +11,14 @@ check_pkg() {
 	fi
 }
 
+sha256_of() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | awk '{print $1}'
+	else
+		openssl dgst -sha256 "$1" | awk '{print $NF}'
+	fi
+}
+
 get_file_mtime() {
 	if stat -c %Y "$1" >/dev/null 2>&1; then
 		stat -c %Y "$1"
@@ -156,6 +164,10 @@ start_service() {
 # check if curl and jq are installed
 check_pkg curl
 check_pkg jq
+if ! command -v sha256sum >/dev/null 2>&1 && ! command -v openssl >/dev/null 2>&1; then
+	echo "sha256sum or openssl is required for checksum verification, please install one of them first"
+	exit 1
+fi
 
 # check if running user is root
 if [ "$(id -u)" -ne 0 ]; then
@@ -201,7 +213,7 @@ else
 	echo "Unsupported architecture: $arch, expect x86_64 or aarch64/arm64"
 	exit 1
 fi
-repo="yusing/godoxy"
+repo="${REPO:-agogo233/godoxy}"
 install_path="/usr/local/bin"
 name="godoxy-agent"
 detect_init_system
@@ -297,16 +309,54 @@ if service_is_active; then
 fi
 
 echo "Downloading the agent binary from $bin_url"
-if ! curl -L -f "$bin_url" -o $bin_path; then
+bin_tmp="${bin_path}.new"
+if ! curl -L -f "$bin_url" -o "$bin_tmp"; then
 	echo "Failed to download binary"
+	rm -f "$bin_tmp"
 	exit 1
 fi
+
+# verify the downloaded binary against the release SHA256SUMS
+sha_url=$(printf '%s\n' "$api_response" | jq -r '.assets[] | select(.name == "SHA256SUMS") | .browser_download_url')
+if [ -z "$sha_url" ] || [ "$sha_url" = "null" ]; then
+	echo "Failed to find SHA256SUMS in the release"
+	rm -f "$bin_tmp"
+	exit 1
+fi
+sha_tmp=$(mktemp) || {
+	rm -f "$bin_tmp"
+	exit 1
+}
+if ! curl -fsSL "$sha_url" -o "$sha_tmp"; then
+	echo "Failed to download SHA256SUMS"
+	rm -f "$sha_tmp" "$bin_tmp"
+	exit 1
+fi
+want_sum=$(awk -v f="$filename" '$2 == f || $2 == "*"f { print $1 }' "$sha_tmp")
+rm -f "$sha_tmp"
+if [ -z "$want_sum" ]; then
+	echo "No checksum entry for $filename in SHA256SUMS"
+	rm -f "$bin_tmp"
+	exit 1
+fi
+got_sum=$(sha256_of "$bin_tmp")
+if [ "$want_sum" != "$got_sum" ]; then
+	echo "Checksum mismatch for $filename (expected $want_sum, got $got_sum)"
+	rm -f "$bin_tmp"
+	if [ "$COMMAND" = "update" ]; then
+		echo "Restarting the previously installed agent"
+		start_service
+	fi
+	exit 1
+fi
+echo "Checksum verified for $filename"
 
 echo "Recording installed release timestamp"
 write_installed_release_timestamp
 
 echo "Making the agent binary executable"
-chmod +x $bin_path
+chmod +x "$bin_tmp"
+mv -f "$bin_tmp" "$bin_path"
 
 # check if command is update
 if [ "$COMMAND" = "update" ]; then

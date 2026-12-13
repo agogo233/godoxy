@@ -2,7 +2,7 @@
 
 ## Development
 
-This repository uses `shadowtree`
+This repository uses `shadowtree` (vendored as the `tools/shadowtree` submodule). Build it with `mkdir -p bin && go build -C tools/shadowtree -o "$PWD/bin/shadowtree" ./cmd/shadowtree`, then run it from the repo root, e.g. `./bin/shadowtree build`.
 
 ## Repo Map
 
