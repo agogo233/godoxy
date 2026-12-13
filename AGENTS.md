@@ -43,7 +43,7 @@ Significant change -> refresh package `README.md` and `webui` types/schemas, the
 
 1. Keep the absorbed layout: delete the `.gitmodules` upstream re-adds, and resolve any directory-vs-gitlink typechange conflicts on the six paths in favor of the tracked directories.
 2. Refresh the six directories at the upstream-pinned SHAs: `./scripts/import-upstream.sh` (reads gitlinks + URLs from `upstream/main`; rewrites `wiki/.upstream-sha`). To pin one directory to a specific commit: `./scripts/import-upstream.sh <path> <sha>`.
-3. `git add -A` and commit the merge.
+3. Re-apply any fork-local customization clobbered by the import (e.g. the Microsoft YaHei font stack in `webui/src/styles/app.css`), then `git add -A` and commit the merge.
 
 ## Go Patterns
 

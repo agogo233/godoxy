@@ -10,6 +10,10 @@
 #
 # URLs are read from upstream/main:.gitmodules. wiki/.upstream-sha records the
 # godoxy-wiki commit the wiki content was imported from and is rewritten on import.
+#
+# NOTE: directories are replaced wholesale, so fork-local edits inside an
+# imported directory are clobbered (e.g. the YaHei font stack in webui).
+# Re-apply such customizations after running, then commit.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -52,12 +56,14 @@ import_one() {
 
 if [[ $# -eq 2 ]]; then
   import_one "$1" "$2"
+  echo 'review staged changes: git diff --cached'
   exit 0
 fi
 if [[ $# -eq 0 ]]; then
   while read -r sha path; do
     import_one "$path" "$sha"
-  done < <(git ls-tree -r "$REF" | awk '$1 == "160000" && $4 == "commit" { print $3, $5 }')
+  done < <(git ls-tree -r "$REF" | awk '$1 == "160000" && $2 == "commit" { print $3, $4 }')
+  echo 'review staged changes: git diff --cached'
   exit 0
 fi
 echo "usage: $0 | $0 <path> <sha>" >&2
