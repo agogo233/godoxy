@@ -16,7 +16,11 @@ cd "$(git rev-parse --show-toplevel)"
 REF="upstream/main"
 
 git_url_of() {
-  local path="$1"
+  local path="$1" url
+  # Fork-only paths absent from upstream/main:.gitmodules
+  case "$path" in
+    tools/shadowtree) echo "https://github.com/yusing/shadowtree.git"; return ;;
+  esac
   awk -v p="$path" '
     /^\[submodule/ { if (path && url) print path, url; path=""; url=""; next }
     { if ($1 == "path" && $2 == "=") path = $3; if ($1 == "url" && $2 == "=") url = $3 }
