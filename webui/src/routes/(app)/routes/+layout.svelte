@@ -1,0 +1,49 @@
+<script lang="ts">
+  import { goto } from '$app/navigation'
+  import { page } from '$app/state'
+  import type { Snippet } from 'svelte'
+  import { i18n } from '@/i18n/index.svelte'
+  import { RoutesContext, setRoutesContext } from '@/lib/components/routes/routes-store.svelte'
+  import RoutesSidebar from '@/lib/components/routes/RoutesSidebar.svelte'
+  import { Sheet } from '@/lib/ui'
+  import { viewport } from '@/lib/viewport.svelte'
+
+  let { children }: { children: Snippet } = $props()
+
+  const routesCtx = setRoutesContext(new RoutesContext())
+
+  $effect(() => {
+    return routesCtx.start()
+  })
+
+  const hasSelectedAlias = $derived(Boolean(page.params.alias))
+</script>
+
+<div class="flex h-[calc(100dvh-3rem)] min-h-0 flex-none overflow-hidden">
+  <div class="h-full min-h-0 w-full shrink-0 md:w-[300px]">
+    <RoutesSidebar />
+  </div>
+
+  {#if !viewport.isMobile}
+    <div class="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      {@render children()}
+    </div>
+  {:else if hasSelectedAlias}
+    <Sheet
+      open={true}
+      onOpenChange={(open) => {
+        if (!open) {
+          // eslint-disable-next-line svelte/no-navigation-without-resolve
+          void goto('/routes')
+        }
+      }}
+      side="right"
+      title={i18n.t('nav.routes')}
+      class="w-full max-w-full"
+      contentClass="p-0"
+    >
+      {@render children()}
+    </Sheet>
+  {/if}
+</div>
+

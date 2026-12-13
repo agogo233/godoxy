@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["unicorn", "typescript", "oxc", "jsdoc", "import"],
+  "categories": {
+    "correctness": "warn",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }]
+  },
+  "settings": {
+    "jsdoc": {
+      "ignorePrivate": false,
+      "ignoreInternal": false,
+      "ignoreReplacesDocs": true,
+      "overrideReplacesDocs": true,
+      "augmentsExtendsReplacesDocs": false,
+      "implementsExtendsReplacesDocs": false,
+      "exemptDestructuredRootsFromChecks": false,
+      "tagNamePreference": {}
+    }
+  },
+  "ignorePatterns": [
+    ".svelte-kit/**",
+    "dist/**",
+    "storybook-static/**",
+    "src/types/**/*.json",
+    "src/lib/api.ts",
+    "src/generated/**",
+    "src/**/*.test.ts"
+  ],
+  "overrides": [
+    {
+      "files": ["src/types/**/*.ts"],
+      "rules": {
+        "jsdoc/check-tag-names": "off"
+      }
+    }
+  ]
+}

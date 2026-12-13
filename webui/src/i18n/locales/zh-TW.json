@@ -1,0 +1,837 @@
+{
+  "app": {
+    "title": "GoDoxy",
+    "logout": "登出",
+    "backToDashboard": "返回儀表板"
+  },
+  "common": {
+    "copy": "複製",
+    "copied": "已複製"
+  },
+  "nav": {
+    "home": "首頁",
+    "apps": "應用程式",
+    "routes": "路由",
+    "servers": "伺服器",
+    "config": "設定",
+    "playground": "規則演練場",
+    "settings": "偏好設定",
+    "docs": "說明文件",
+    "primary": "主導覽",
+    "openMenu": "開啟導覽選單"
+  },
+  "status": {
+    "idle": "閒置",
+    "connected": "已連線",
+    "reconnecting": "重新連線中...",
+    "offline": "已離線",
+    "idleHint": "目前無使用中的即時連線",
+    "connectedHint": "WebSocket 已連線",
+    "reconnectHint": "點擊重新連線 WebSocket"
+  },
+  "auth": {
+    "loginTitle": "登入 GoDoxy",
+    "loginDescription": "請輸入帳號與密碼以存取 GoDoxy 主控台。",
+    "username": "使用者名稱",
+    "password": "密碼",
+    "signIn": "登入",
+    "signingIn": "登入中...",
+    "requiredFields": "請輸入使用者名稱與密碼。",
+    "invalidCredentials": "使用者名稱或密碼無效。",
+    "logoutFailed": "登出失敗，請重試。"
+  },
+  "theme": {
+    "label": "佈景主題",
+    "light": "淺色",
+    "dark": "深色",
+    "system": "跟隨系統"
+  },
+  "language": {
+    "label": "語言",
+    "system": "跟隨系統"
+  },
+  "commandPalette": {
+    "title": "命令面板",
+    "trigger": "開啟命令面板",
+    "placeholder": "搜尋頁面、路由、伺服器、設定或快速動作...",
+    "empty": "找不到相符的命令。",
+    "groups": {
+      "pages": "頁面",
+      "apps": "應用程式",
+      "routes": "路由",
+      "servers": "伺服器",
+      "config": "組態設定",
+      "actions": "快速動作"
+    },
+    "actions": {
+      "themeLight": "切換為淺色主題",
+      "themeDark": "切換為深色主題",
+      "themeSystem": "主題跟隨系統",
+      "reconnectWs": "重新連線 WebSocket"
+    }
+  },
+  "error": {
+    "notFoundTitle": "找不到頁面",
+    "notFoundDescription": "您請求的頁面不存在。",
+    "unexpectedTitle": "發生錯誤",
+    "unexpectedDescription": "載入此頁面時發生未預期的錯誤。",
+    "tryAgain": "重試",
+    "goBack": "返回上一頁"
+  },
+  "dashboard": {
+    "placeholderDescription": "應用程式外殼已就緒。請使用導覽列或按 ⌘K 快速切換檢視。"
+  },
+  "dirtyGuard": {
+    "title": "未儲存的變更",
+    "description": "您有尚未儲存的編輯，離開後將會遺失。",
+    "message": "是否要在繼續之前儲存變更？",
+    "saveAndContinue": "儲存並繼續",
+    "saving": "儲存中...",
+    "discard": "捨棄變更",
+    "cancel": "取消"
+  },
+  "health": {
+    "healthy": "健康",
+    "unhealthy": "異常",
+    "napping": "休眠中",
+    "starting": "啟動中",
+    "unknown": "未知",
+    "compact": {
+      "healthy": "正常",
+      "unhealthy": "異常",
+      "napping": "休眠",
+      "starting": "啟動",
+      "unknown": "未知"
+    }
+  },
+  "home": {
+    "stats": {
+      "ariaLabel": "系統統計",
+      "uptime": "運作時間",
+      "cpu": "處理器",
+      "memory": "記憶體",
+      "disk": "磁碟",
+      "network": "網路",
+      "upload": "上傳",
+      "download": "下載"
+    },
+    "events": {
+      "title": "事件",
+      "empty": "目前沒有近期事件",
+      "offline": "事件串流連線已中斷",
+      "collapse": "收合事件抽屜",
+      "provider": "提供者：{{provider}}",
+      "ipBlocked": "已封鎖 IP",
+      "blockedBy": "{{source}} 已封鎖",
+      "toUrl": "存取 {{url}}",
+      "wentDown": "已離線",
+      "isUp": "已恢復（{{latency}}）",
+      "isUpNoLatency": "已恢復",
+      "removed": "已移除",
+      "actions": {
+        "added": "已新增",
+        "removed": "已移除",
+        "reloaded": "已重新載入"
+      },
+      "routeTypes": {
+        "http": "HTTP 路由",
+        "stream": "串流路由",
+        "excluded": "已排除路由"
+      },
+      "idle": {
+        "waking": "正在啟動",
+        "ready": "已就緒",
+        "paused": "已暫停",
+        "sleep": "已進入休眠",
+        "awaken": "已喚醒",
+        "wakingDep": "正在喚醒相依服務 {{dep}}",
+        "wakingDepGeneric": "正在喚醒相依服務",
+        "depReady": "相依服務已就緒：{{dep}}",
+        "depReadyGeneric": "相依服務已就緒",
+        "containerWoke": "已啟動",
+        "waitingReady": "正在等待就緒",
+        "failed": "失敗"
+      }
+    },
+    "categories": {
+      "all": "全部",
+      "favorites": "收藏",
+      "hidden": "已隱藏",
+      "others": "其他",
+      "more": "更多分類...",
+      "noMatch": "沒有相符的分類",
+      "uncategorized": "未分類"
+    },
+    "search": {
+      "placeholder": "搜尋應用程式...",
+      "clear": "清除搜尋",
+      "engineTitle": "選擇網頁搜尋引擎",
+      "webFallback": "在 {{engine}} 中搜尋「{{query}}」"
+    },
+    "empty": {
+      "noMatches": "找不到相符的應用程式。",
+      "noApps": "此分類下目前沒有應用程式。",
+      "offline": "無法連線至 GoDoxy。"
+    },
+    "sleepCountdown": "休眠倒數",
+    "hints": {
+      "search": "搜尋",
+      "navigate": "移動",
+      "categories": "切換分類",
+      "open": "開啟",
+      "clear": "重設",
+      "dismiss": "隱藏快捷鍵提示"
+    },
+    "actions": {
+      "more": "應用程式動作",
+      "edit": "編輯",
+      "moveTo": "移動至",
+      "newCategory": "新增分類...",
+      "hide": "隱藏",
+      "unhide": "取消隱藏",
+      "favorite": "收藏",
+      "removeFavorite": "移除收藏",
+      "details": "詳細資訊",
+      "start": "啟動",
+      "stop": "停止",
+      "restart": "重新啟動",
+      "startSuccess": "容器已啟動",
+      "stopSuccess": "容器已停止",
+      "restartSuccess": "容器已重新啟動",
+      "startFailed": "啟動容器失敗",
+      "stopFailed": "停止容器失敗",
+      "restartFailed": "重新啟動容器失敗",
+      "movedCategory": "已移動至 {{category}}",
+      "hidden": "已隱藏應用程式",
+      "unhidden": "已顯示應用程式",
+      "favorited": "已加入收藏",
+      "unfavorited": "已從收藏移除",
+      "moveEarlier": "向前移動",
+      "moveLater": "向後移動",
+      "reorderFailed": "儲存自訂排序失敗"
+    },
+    "edit": {
+      "title": "編輯應用程式",
+      "name": "顯示名稱",
+      "category": "分類",
+      "categoryPlaceholder": "例如：媒體、監控",
+      "description": "描述",
+      "descriptionPlaceholder": "選填簡短描述",
+      "icon": "圖示",
+      "iconPlaceholder": "搜尋圖示或貼上 URL / @selfhst/...",
+      "clearIcon": "清除圖示",
+      "invalidIconUrl": "請輸入 http(s):// URL、/路徑 或 @selfhst|@walkxcode|@target/...(.svg|.webp|.png)。",
+      "catalogResults": "圖示目錄",
+      "iconEmpty": "找不到相符的圖示",
+      "iconSearchError": "搜尋圖示目錄失敗",
+      "save": "儲存",
+      "saved": "應用程式已更新",
+      "saveFailed": "儲存應用程式失敗"
+    },
+    "newCategory": {
+      "title": "移動至新分類",
+      "label": "分類名稱",
+      "placeholder": "輸入分類名稱",
+      "confirm": "移動"
+    }
+  },
+  "routes": {
+    "sidebarLabel": "路由清單",
+    "searchPlaceholder": "篩選路由...",
+    "uptimePeriod": "可用性條時段",
+    "emptyList": "沒有符合目前篩選條件的路由。",
+    "selectPromptTitle": "選擇一個路由",
+    "selectPromptDescription": "從側邊欄選擇路由以檢視即時統計、日誌、延遲與設定詳情。",
+    "notFound": "找不到路由「{{alias}}」。",
+    "proxmoxNode": "Proxmox 節點",
+    "loadAvg": "負載",
+    "filters": {
+      "title": "顯示篩選",
+      "dockerOnly": "僅限 Docker",
+      "proxmoxOnly": "僅限 Proxmox",
+      "hideUnknown": "隱藏未知狀態",
+      "hideExcluded": "隱藏已排除",
+      "hideUptimebar": "隱藏可用性條"
+    },
+    "logs": {
+      "autoScroll": "自動捲動",
+      "maximize": "最大化日誌",
+      "restore": "還原日誌視窗",
+      "scrollTop": "捲動至頂部",
+      "scrollBottom": "捲動至底部",
+      "connecting": "正在連線至日誌串流...",
+      "connectionError": "日誌串流已中斷或無法使用。",
+      "empty": "等待日誌輸出..."
+    },
+    "cards": {
+      "basicInfo": "基本資訊",
+      "alias": "別名",
+      "scheme": "通訊協定",
+      "proxyUrl": "代理目標",
+      "listeningUrl": "監聽位址",
+      "publicUrls": "公開存取網址",
+      "agent": "代理節點",
+      "provider": "來源",
+      "root": "根目錄",
+      "excluded": "已排除",
+      "excludedReason": "排除原因",
+      "responseTime": "回應時間",
+      "responseTimePeriod": "回應時間時段",
+      "noLatencyData": "目前沒有延遲取樣資料。",
+      "avg": "平均",
+      "min": "最小",
+      "max": "最大",
+      "ports": "連接埠",
+      "listeningPort": "監聽連接埠",
+      "proxyPort": "代理連接埠",
+      "bind": "繫結位址",
+      "tlsTermination": "TLS 終止",
+      "relayProxyProtocol": "轉送 PROXY 協定",
+      "status": "狀態",
+      "health": "健康狀態",
+      "latency": "延遲",
+      "uptime": "上線時間",
+      "uptimeRatio": "可用率",
+      "lastCheck": "上次檢查",
+      "detail": "詳細資訊",
+      "configuration": "組態設定",
+      "disableCompression": "停用壓縮",
+      "noTlsVerify": "略過 TLS 驗證",
+      "maxConns": "單一主機最大連線數",
+      "responseHeaderTimeout": "回應標頭逾時",
+      "inboundMtls": "入站 mTLS 設定檔",
+      "sslServerName": "TLS 伺服器名稱",
+      "sslProtocols": "TLS 協定版本",
+      "ruleFile": "規則檔案",
+      "healthCheck": "健康檢查",
+      "disabled": "已停用",
+      "path": "路徑",
+      "interval": "間隔",
+      "timeout": "逾時",
+      "retries": "重試次數",
+      "method": "請求方法",
+      "silenceWindows": "靜音時段",
+      "inheritDefault": "繼承預設",
+      "homepage": "首頁設定",
+      "visible": "可見",
+      "rules": "規則",
+      "containerInfo": "容器資訊",
+      "containerName": "容器名稱",
+      "containerId": "容器 ID",
+      "image": "映像檔",
+      "state": "狀態",
+      "network": "網路",
+      "mounts": "掛載磁碟區",
+      "labels": "標籤",
+      "proxmoxInfo": "Proxmox 資訊",
+      "node": "節點",
+      "vmName": "執行個體名稱",
+      "files": "日誌檔案",
+      "services": "系統服務",
+      "loadBalancer": "負載平衡與後端池",
+      "link": "關聯群組",
+      "mode": "模式",
+      "weight": "權重",
+      "sticky": "工作階段黏性",
+      "poolServers": "後端伺服器",
+      "middlewares": "中介軟體",
+      "additionalConfig": "額外設定",
+      "idlewatcher": "閒置休眠",
+      "idleTimeout": "閒置逾時",
+      "wakeTimeout": "喚醒逾時",
+      "stopTimeout": "停止逾時",
+      "stopMethod": "停止方式",
+      "startEndpoint": "啟動端點",
+      "dependsOn": "相依項目",
+      "accessLog": "存取日誌",
+      "host": "主機",
+      "dockerUrl": "Docker 主機",
+      "publicHostname": "公網主機名稱",
+      "privateHostname": "內網主機名稱",
+      "excludeMode": "排除策略",
+      "compression": "壓縮",
+      "tlsVerify": "TLS 驗證",
+      "enabled": "已啟用",
+      "skipped": "已略過",
+      "options": "選項",
+      "kernel": "核心",
+      "cpuModel": "CPU",
+      "yes": "是",
+      "no": "否"
+    }
+  },
+  "servers": {
+    "sidebarLabel": "伺服器清單",
+    "mainServer": "主節點",
+    "online": "線上",
+    "offline": "離線",
+    "loadError": "載入代理清單失敗。",
+    "waitingTelemetry": "等待遙測資料...",
+    "toggleTempUnit": "切換溫度單位 (°C / °F)",
+    "gpu": "GPU",
+    "nvme": "NVMe",
+    "tcpStream": "TCP 串流",
+    "udpStream": "UDP 串流",
+    "periods": {
+      "5m": "5 分鐘",
+      "15m": "15 分鐘",
+      "1h": "1 小時",
+      "1d": "24 小時",
+      "1mo": "30 天"
+    },
+    "tiles": {
+      "cpu": "CPU",
+      "memory": "記憶體",
+      "rootDisk": "根磁碟",
+      "network": "網路",
+      "temperature": "溫度",
+      "cpuShort": "CPU",
+      "diskShort": "磁碟",
+      "noSensors": "無感測器"
+    },
+    "charts": {
+      "cpu_average": "CPU 使用率",
+      "memory_usage": "記憶體使用量",
+      "disks_read_speed": "磁碟讀取速率",
+      "disks_write_speed": "磁碟寫入速率",
+      "disks_io_speed": "磁碟 I/O 速率",
+      "readPrefix": "讀",
+      "writePrefix": "寫",
+      "disks_iops": "磁碟 IOPS",
+      "disk_usage": "磁碟使用量",
+      "network_speed": "網路速率",
+      "network_transfer": "網路流量",
+      "sensor_temperature": "感測器溫度",
+      "gpu_usage": "GPU 使用率",
+      "noData": "目前時間區間尚無遙測資料。",
+      "unavailable": "此伺服器的遙測資料無法使用。"
+    },
+    "addAgent": {
+      "trigger": "新增代理",
+      "title": "新增 GoDoxy Agent",
+      "description": "產生憑證與部署設定，接著驗證代理連線。",
+      "agentType": "代理類型",
+      "typeDocker": "Docker",
+      "typeDockerDesc": "透過 Docker Compose 部署",
+      "typeSystem": "System (Linux)",
+      "typeSystemDesc": "安裝為 Linux systemd 服務",
+      "name": "代理名稱",
+      "namePlaceholder": "例如 nas-node",
+      "host": "主機 / IP",
+      "hostPlaceholder": "例如 192.168.1.50",
+      "port": "連接埠",
+      "containerRuntime": "容器執行階段",
+      "nightly": "使用 nightly 映像 / 建置",
+      "explicitOnly": "僅顯式路由（名稱尾端附加 !）",
+      "addToConfig": "自動加入 config.yml",
+      "composePreview": "Docker Compose 設定",
+      "installScriptPreview": "安裝指令",
+      "copy": "複製",
+      "copied": "已複製",
+      "step1Create": "1. 建立並複製設定",
+      "step1CreateInstall": "1. 建立並複製安裝指令",
+      "creating": "建立中...",
+      "step2Verify": "2. 驗證並新增代理",
+      "verifying": "驗證中...",
+      "requiredFields": "代理名稱與主機不可為空。",
+      "invalidPort": "連接埠必須為 1 到 65535 之間的整數。",
+      "composeCopied": "代理已建立，設定已複製到剪貼簿。",
+      "composeCreated": "代理已建立，請複製下方設定進行部署。",
+      "createFailed": "建立代理失敗",
+      "verifySuccess": "代理驗證並新增成功。",
+      "verifyFailed": "驗證代理失敗"
+    }
+  },
+  "playground": {
+    "title": "規則演練場",
+    "presets": "預設範例",
+    "clear": "清空",
+    "run": "執行",
+    "running": "執行中...",
+    "runFailed": "執行規則演練場失敗",
+    "emptyRules": "執行前請先輸入至少一條路由規則。",
+    "syntaxMode": "語法模式",
+    "langBlock": "Block",
+    "langYaml": "YAML",
+    "rulesPlaceholder": "輸入 GoDoxy 路由規則...",
+    "jsonBodyPlaceholder": "{\"key\": \"value\"}",
+    "addEntry": "新增",
+    "removeEntry": "移除項目",
+    "emptyEntries": "尚未設定任何項目。",
+    "tabs": {
+      "rules": "規則",
+      "mockRequest": "模擬請求",
+      "mockResponse": "模擬回應"
+    },
+    "mockRequest": {
+      "method": "方法",
+      "path": "路徑",
+      "host": "主機",
+      "remoteIP": "用戶端 IP",
+      "headers": "請求標頭",
+      "query": "查詢參數",
+      "cookies": "Cookies",
+      "body": "請求主體"
+    },
+    "mockResponse": {
+      "statusCode": "狀態碼",
+      "headers": "回應標頭",
+      "body": "回應主體"
+    },
+    "results": {
+      "title": "執行結果",
+      "upstreamCalled": "已呼叫上游",
+      "upstreamNotCalled": "未呼叫上游",
+      "emptyTitle": "準備測試規則",
+      "emptyHint": "選擇預設範例或在左側撰寫規則，接著點擊執行或按 ⌘Enter / Ctrl+Enter。",
+      "executionError": "執行錯誤",
+      "parsedRules": "解析後的規則",
+      "matchedCount": "符合 {{matched}} / {{total}}",
+      "noParsedRules": "未解析到任何規則。",
+      "valid": "有效",
+      "invalid": "無效",
+      "ruleName": "規則",
+      "matched": "已符合",
+      "finalRequest": "最終請求",
+      "finalResponse": "最終回應"
+    },
+    "quickRef": {
+      "title": "快速參考",
+      "searchPlaceholder": "搜尋條件、動作、變數...",
+      "noMatches": "沒有符合的規則參考項目。",
+      "phase": "階段",
+      "terminates": "終止鏈",
+      "details": "詳情"
+    }
+  },
+  "form": {
+    "add": "新增",
+    "addItem": "新增項目",
+    "addItemPlaceholder": "輸入值...",
+    "removeItem": "移除項目",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "emptyList": "尚未設定任何項目。",
+    "selectPlaceholder": "請選擇...",
+    "noneOption": "（未設定）",
+    "defaultOption": "預設 ({{value}})",
+    "emptyOption": "（空）",
+    "keyPlaceholder": "鍵",
+    "valuePlaceholder": "值",
+    "showSecret": "顯示內容",
+    "hideSecret": "隱藏內容"
+  },
+  "config": {
+    "save": "儲存",
+    "saving": "儲存中...",
+    "saved": "已儲存",
+    "reload": "從磁碟重新載入",
+    "saveSuccess": "已儲存 {{filename}}",
+    "saveFailed": "儲存設定失敗",
+    "loadError": "載入檔案失敗",
+    "validYaml": "有效",
+    "validationError": "驗證錯誤",
+    "noValidationErrors": "設定 YAML 有效，沒有錯誤。",
+    "newFileBadge": "新增",
+    "unsavedBadge": "未儲存",
+    "unsavedChanges": "有未儲存的變更",
+    "deprecated": "已棄用",
+    "collapseSidebar": "收合側邊欄",
+    "expandSidebar": "展開側邊欄",
+    "showYaml": "顯示 YAML",
+    "hideYaml": "隱藏 YAML",
+    "sectionsHeading": "設定分區",
+    "filesHeading": "設定檔案",
+    "searchFiles": "搜尋檔案...",
+    "noFiles": "無檔案",
+    "viewMode": "編輯器檢視模式",
+    "editorLoading": "正在載入編輯器...",
+    "tabs": {
+      "form": "表單",
+      "yaml": "YAML",
+      "validation": "驗證"
+    },
+    "fileTypes": {
+      "config": "主設定",
+      "provider": "路由包含檔",
+      "middleware": "中介軟體組合"
+    },
+    "addFile": {
+      "trigger": "新增檔案",
+      "title": "新增設定檔案",
+      "placeholder": "檔案名稱",
+      "create": "建立",
+      "invalidName": "僅允許英文字母、數字、連字號與底線。",
+      "duplicateName": "已存在同名檔案。"
+    },
+    "diff": {
+      "button": "檢視差異",
+      "title": "{{filename}} 的變更",
+      "description": "在儲存前檢視已修改的設定路徑。",
+      "noChanges": "沒有未儲存的變更。",
+      "added": "新增",
+      "removed": "移除",
+      "modified": "修改",
+      "before": "修改前",
+      "after": "修改後",
+      "close": "關閉"
+    },
+    "sections": {
+      "autocert": {
+        "title": "憑證與信任",
+        "description": "管理 TLS 憑證簽發、續約與入站 mTLS 信任設定。"
+      },
+      "accessControl": {
+        "title": "存取控制",
+        "description": "設定全域允許／拒絕的 IP、CIDR、國家與時區規則。"
+      },
+      "entrypoint": {
+        "title": "入口設定",
+        "description": "設定全域 HTTP/HTTPS 入口選項、Proxy Protocol、中介軟體與未命中規則。"
+      },
+      "routeProviders": {
+        "title": "路由提供者",
+        "description": "設定包含檔、遠端 GoDoxy 代理與 Docker 主機。"
+      },
+      "proxmox": {
+        "title": "Proxmox",
+        "description": "設定 Proxmox VE API 端點以進行 LXC/VM 探索與遙測。"
+      },
+      "maxmind": {
+        "title": "MaxMind",
+        "description": "設定 MaxMind GeoIP 憑證以支援國家與 ASN 匹配。"
+      },
+      "notifications": {
+        "title": "通知",
+        "description": "設定 Webhook、Gotify 與 ntfy 通知提供者。"
+      },
+      "matchDomains": {
+        "title": "網域匹配",
+        "description": "用於匹配子網域路由別名的基礎網域。"
+      },
+      "defaultValues": {
+        "title": "預設值",
+        "description": "路由預設繼承的健康檢查設定。"
+      },
+      "routeList": {
+        "title": "路由清單",
+        "description": "管理此包含檔中的反向代理、檔案伺服器與串流路由。"
+      },
+      "newRoute": {
+        "title": "新增路由",
+        "description": "建立並將新路由新增至此包含檔。"
+      },
+      "middlewareList": {
+        "title": "中介軟體清單",
+        "description": "定義可重複使用的中介軟體鏈。"
+      }
+    },
+    "autocert": {
+      "activeCertificates": "目前憑證",
+      "noCertificates": "找不到憑證或未啟用自動憑證。",
+      "loadFailed": "載入憑證資訊失敗",
+      "issuer": "簽發者",
+      "validFrom": "生效時間",
+      "expiresAt": "到期時間",
+      "daysLeft": "剩餘 {{days}} 天",
+      "emails": "電子郵件",
+      "dnsNames": "DNS 名稱",
+      "renewButton": "續約憑證",
+      "renewTitle": "續約憑證",
+      "renewDescription": "來自 GoDoxy 的即時憑證續約輸出。",
+      "renewRunning": "續約中...",
+      "renewDone": "已完成",
+      "renewError": "發生錯誤",
+      "renewIdle": "閒置",
+      "renewRetry": "重新執行",
+      "renewWaiting": "等待續約輸出...",
+      "configHeading": "自動憑證設定",
+      "provider": "提供者",
+      "extraCerts": "額外憑證",
+      "extraCertsDesc": "與主憑證一同簽發的附加憑證。",
+      "addExtra": "新增額外憑證",
+      "extraCertItem": "額外憑證 #{{index}}",
+      "mtlsProfiles": "入站 mTLS 設定檔",
+      "mtlsProfileKeyPlaceholder": "設定名稱",
+      "addMtlsProfile": "新增設定檔"
+    },
+    "acl": {
+      "defaultAction": "預設動作",
+      "defaultAllow": "允許",
+      "defaultAllowDesc": "除非命中拒絕清單，否則允許流量",
+      "defaultDeny": "拒絕",
+      "defaultDenyDesc": "除非命中允許清單，否則拒絕流量"
+    },
+    "entrypoint": {
+      "supportProxyProtocol": "支援 Proxy Protocol",
+      "supportProxyProtocolDesc": "舊版布林開關，建議改用上方的 proxy_protocol 設定。",
+      "middlewares": "入口中介軟體",
+      "addMiddleware": "新增中介軟體",
+      "notFoundRules": "未找到路由規則 (entrypoint.rules.not_found)",
+      "notFoundRulesDesc": "當沒有路由匹配請求時執行的區塊語法規則。",
+      "notFoundRulesPlaceholder": "path /health {\n  error 200 ok\n}"
+    },
+    "proxmox": {
+      "addProvider": "新增 Proxmox 節點"
+    },
+    "notifications": {
+      "addProvider": "新增通知提供者"
+    },
+    "routeForm": {
+      "editTitle": "編輯路由：{{alias}}",
+      "applyChanges": "套用變更",
+      "yamlPreview": "YAML 預覽",
+      "previewAndValidate": "預覽與驗證",
+      "routeValid": "路由有效",
+      "routeValidDesc": "路由設定已通過驗證。",
+      "scheme": "協定",
+      "alias": "別名",
+      "bind": "繫結位址",
+      "host": "主機",
+      "listenPort": "監聽連接埠",
+      "proxyPort": "代理連接埠",
+      "agent": "代理節點",
+      "relayProxyProtocol": "轉發 PROXY Protocol 標頭",
+      "tlsTermination": "TLS 終止",
+      "root": "根目錄",
+      "spa": "單頁應用 (SPA) 模式",
+      "index": "索引檔案",
+      "responseHeaderTimeout": "回應標頭逾時",
+      "maxConnsPerHost": "每主機最大連線數",
+      "disableCompression": "停用壓縮",
+      "lbMode": "負載平衡模式",
+      "lbLink": "負載平衡群組",
+      "noTlsVerify": "略過 TLS 驗證",
+      "sslServerName": "SSL 伺服器名稱 (SNI)",
+      "sslTrustedCert": "受信任 CA 憑證路徑",
+      "sslCert": "用戶端憑證路徑",
+      "sslCertKey": "用戶端私鑰路徑",
+      "sslProtocols": "允許的 TLS 協定",
+      "inboundMtlsProfile": "入站 mTLS 設定檔",
+      "noMtlsProfiles": "config.yml 中尚未設定入站 mTLS 設定檔。",
+      "hcDisable": "停用健康檢查",
+      "hcPath": "健康檢查路徑",
+      "hcUseGet": "使用 GET 取代 HEAD",
+      "hcInterval": "檢查間隔",
+      "hcTimeout": "逾時時間",
+      "hcRetries": "重試次數",
+      "useDefaultSilence": "使用預設靜默時段",
+      "silenceWindows": "靜默時段",
+      "proxmoxNode": "Proxmox 節點",
+      "proxmoxVmid": "VMID",
+      "proxmoxServices": "服務清單（以逗號分隔）",
+      "proxmoxFiles": "日誌檔案（每行一個）",
+      "idleTimeout": "閒置逾時",
+      "wakeTimeout": "喚醒逾時",
+      "stopTimeout": "停止逾時",
+      "stopMethod": "停止方式",
+      "stopSignal": "停止訊號",
+      "startEndpoint": "啟動端點",
+      "noLoadingPage": "停用載入頁面",
+      "dependsOn": "相依服務（以逗號分隔）",
+      "hints": {
+        "scheme": "轉發上游流量時使用的傳輸通訊協定。",
+        "alias": "用於比對連入請求的子網域前綴或主機名稱。",
+        "host": "目標容器 IP、主機名稱或區域網路位址。",
+        "listenPort": "監聽入口連接埠（HTTP/HTTPS 可留空）。",
+        "proxyPort": "轉發目標的後端服務連接埠。",
+        "hcPath": "定期健康檢查請求存取的 HTTP 路徑。"
+      },
+      "sections": {
+        "general": "一般",
+        "fileserver": "檔案伺服器",
+        "http": "HTTP 與負載平衡",
+        "ssl": "SSL / TLS",
+        "mtls": "入站 mTLS",
+        "healthcheck": "健康檢查",
+        "proxmox": "Proxmox",
+        "idlewatcher": "閒置休眠",
+        "middlewares": "中介軟體",
+        "rules": "規則"
+      }
+    },
+    "provider": {
+      "searchRoutes": "篩選檔案中的路由...",
+      "noRoutes": "此包含檔中尚無路由。",
+      "duplicate": "複製",
+      "delete": "刪除",
+      "duplicated": "已複製為 {{alias}}",
+      "duplicateAlias": "路由 \"{{alias}}\" 已存在。",
+      "addedRoute": "已新增路由 {{alias}}",
+      "addRouteButton": "新增路由至檔案",
+      "resetDraft": "重設",
+      "customCidrTooltip": "已設定自訂 CIDR 白名單；請在路由設定中修改。",
+      "chips": {
+        "private": "僅內網",
+        "healthcheck": "健康檢查",
+        "dashboard": "儀表板"
+      }
+    },
+    "middleware": {
+      "newChainPlaceholder": "新中介軟體鏈名稱...",
+      "addChain": "新增鏈",
+      "noChains": "尚未定義任何中介軟體鏈。",
+      "deleteChain": "刪除鏈 {{name}}",
+      "renameChain": "鏈名稱"
+    }
+  },
+  "settings": {
+    "title": "設定",
+    "description": "管理介面偏好設定與 GoDoxy WebUI 路由設定。",
+    "scope": {
+      "local": "儲存於瀏覽器",
+      "server": "儲存至 config.yml"
+    },
+    "sections": {
+      "appearance": {
+        "title": "外觀",
+        "description": "自訂佈景主題、顯示語言與圖示呈現方式。"
+      },
+      "apps": {
+        "title": "應用程式面板",
+        "description": "設定應用程式排序、儲存空間指標、分類分組與鍵盤提示。"
+      },
+      "routesList": {
+        "title": "路由清單",
+        "description": "控制路由檢視中的預設篩選與顯示項目。"
+      },
+      "webuiRoute": {
+        "title": "GoDoxy WebUI 路由",
+        "description": "設定 WebUI 本身的別名、mTLS、存取日誌、中介軟體與規則。"
+      }
+    },
+    "appearance": {
+      "colorTheme": "色彩主題",
+      "language": "語言",
+      "themeAwareIcons": "主題自適應圖示",
+      "themeAwareIconsDesc": "依目前主題自動請求淺色或深色圖示變體。",
+      "themeAwareIconsTooltip": "深色模式下自動請求淺色圖示變體，淺色模式下請求深色圖示變體。"
+    },
+    "apps": {
+      "sortMethod": "應用程式排序",
+      "sortAlphabetical": "依字母排序",
+      "sortClicks": "依點擊次數",
+      "sortCustom": "自訂順序",
+      "secondDrive": "第二顆磁碟",
+      "secondDriveDesc": "在首頁狀態列額外顯示一個已掛載磁碟。",
+      "segmentByCategories": "依分類分段顯示",
+      "segmentByCategoriesDesc": "在「全部」檢視中依分類標題分組顯示應用程式。",
+      "keyboardHints": "鍵盤提示",
+      "keyboardHintsDesc": "在應用程式面板底部顯示鍵盤導覽快捷鍵提示列。",
+      "restoreKeyboardHints": "恢復鍵盤提示",
+      "keyboardHintsRestored": "已恢復鍵盤提示。"
+    },
+    "routesList": {
+      "dockerOnlyDesc": "僅顯示 Docker 容器路由。",
+      "proxmoxOnlyDesc": "僅顯示 Proxmox VE 路由。",
+      "hideUnknownDesc": "隱藏健康狀態未知的路由。",
+      "hideExcludedDesc": "隱藏從首頁與探索中排除的路由。",
+      "hideUptimebarDesc": "在路由側邊欄中隱藏上線率條。"
+    },
+    "webuiRoute": {
+      "aliases": "WebUI 別名",
+      "aliasesDesc": "路由至 GoDoxy WebUI 的子網域或主機名稱。",
+      "saveNote": "此分區的變更將直接儲存至 config.yml。"
+    }
+  }
+}
