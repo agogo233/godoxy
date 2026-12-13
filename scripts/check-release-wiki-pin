@@ -2,25 +2,24 @@
 # Run from a clean checkout of the exact candidate (or release tag).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-read -r mode type pin _ < <(git ls-tree HEAD -- wiki) || true
-if [[ ${mode:-} != 160000 || ${type:-} != commit ]]; then
-  echo 'Candidate does not contain a wiki gitlink.' >&2
+# wiki/ and goutils/ are tracked content in this tree (absorbed former submodules).
+if [[ ! -f wiki/.upstream-sha ]]; then
+  echo 'Candidate does not contain wiki/.upstream-sha.' >&2
   exit 1
 fi
-if [[ ! -e wiki/.git || $(git -C wiki rev-parse HEAD) != "$pin" ]]; then
-  echo "Initialize wiki at the candidate's pinned commit: $pin" >&2
+pin="$(tr -d '[:space:]' < wiki/.upstream-sha)"
+if [[ ! "$pin" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "wiki/.upstream-sha is not a full Git SHA: $pin" >&2
   exit 1
 fi
-read -r mode type goutils_pin _ < <(git ls-tree HEAD -- goutils) || true
-if [[ ${mode:-} != 160000 || ${type:-} != commit ||
-      ! -e goutils/.git || $(git -C goutils rev-parse HEAD) != "$goutils_pin" ]]; then
-  echo "Initialize goutils at the candidate's pinned commit; its README files feed the wiki." >&2
+if [[ ! -d goutils ]]; then
+  echo 'Missing goutils content; its README files feed the wiki.' >&2
   exit 1
 fi
-if [[ -n $(git status --porcelain --ignore-submodules=none) || -n $(git -C wiki status --porcelain) ]]; then
-  echo 'Candidate and wiki must be clean; use an isolated checkout.' >&2
+if [[ -n $(git status --porcelain) ]]; then
+  echo 'Candidate must be clean; use an isolated checkout.' >&2
   exit 1
 fi
-git -C wiki cat-file -e HEAD:content/docs/godoxy/Setup.mdx
-git -C wiki cat-file -e HEAD:public/api.json
+test -e wiki/content/docs/godoxy/Setup.mdx
+test -e wiki/public/api.json
 DOCS_DIR=wiki REPO_URL=https://github.com/yusing/godoxy bun --bun scripts/update-wiki --check

@@ -61,7 +61,9 @@ jobs:
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          if ! pin=$(git rev-parse --verify "refs/tags/$TAG:wiki"); then
+          pin="$(git show "refs/tags/$TAG:wiki/.upstream-sha" 2>/dev/null | tr -d '[:space:]' || true)"
+          [[ -n "$pin" ]] || pin="$(git rev-parse --verify "refs/tags/$TAG:wiki" 2>/dev/null || true)"
+          if [[ -z "$pin" ]]; then
             echo "::error::That stable tag does not exist or has no root wiki pin."
             exit 1
           fi
@@ -78,10 +80,9 @@ jobs:
             echo "::error::This tag predates the release docs workflow. Redeploy manually and rerun with verify-only enabled."
             exit 1
           fi
-          git submodule update --init wiki goutils
           bun install --cwd scripts/update-wiki --frozen-lockfile
           bash scripts/check-release-wiki-pin
-          echo "sha=$(git rev-parse HEAD:wiki)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(tr -d '[:space:]' < wiki/.upstream-sha)" >> "$GITHUB_OUTPUT"
       - name: Rebuild wiki if the release is not live
         if: steps.release.outputs.tag != '' && !inputs.verify_only
         env:
