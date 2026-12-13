@@ -1,0 +1,67 @@
+---
+title: CIDR Whitelist
+description: Allow/deny requests by IP range
+---
+
+## Configuration
+
+| Option        | Description   | Default          | Required |
+| ------------- | ------------- | ---------------- | -------- |
+| `allow`       | IP/CIDR/hostname allow list | `[]` | No |
+| `status_code` | Status code   | `403`            | No       |
+| `message`     | Error message | `IP not allowed` | No       |
+
+See [Layer 7 access control](../../Access-Control#layer-7) for documentation.
+
+`allow` accepts bare IPs, CIDRs, and `host:<name>` sources. See
+[hostname resolution and failure behavior](../../Access-Control#hostname-address-sources).
+
+## Examples
+
+### Entrypoint
+
+```yaml
+entrypoint:
+  middlewares:
+    - use: cidr_whitelist
+      allow:
+        - 10.0.0.0/8
+        - 192.168.0.0/16
+        - host:home.dyndns.example
+      status_code: 403
+      message: "IP not allowed"
+```
+
+### Docker Labels
+
+#### Flat
+
+```yaml
+proxy.#1.middlewares.cidr_whitelist.allow: 10.0.0.0/8, 192.168.0.0/16
+proxy.#1.middlewares.cidr_whitelist.status_code: 403
+proxy.#1.middlewares.cidr_whitelist.message: "IP not allowed"
+```
+
+#### YAML Block
+
+```yaml
+proxy.#1.middlewares.cidr_whitelist: |
+  allow:
+    - 10.0.0.0/8
+    - 192.168.0.0/16
+  status_code: 403
+  message: "IP not allowed"
+```
+
+### Route Files
+
+```yaml
+myapp:
+  middlewares:
+    cidr_whitelist:
+      allow:
+        - 10.0.0.0/8
+        - 192.168.0.0/16
+      status_code: 403
+      message: "IP not allowed"
+```

@@ -1,0 +1,342 @@
+---
+title: Configuring Routes
+description: Routes define how GoDoxy directs traffic to your applications. This guide covers all configuration methods, from Docker labels to route files
+---
+
+## Quick Reference
+
+| Method        | Use Case                  | Configuration Location      |
+| ------------- | ------------------------- | --------------------------- |
+| Docker Labels | Containerized apps        | `docker-compose.yml` labels |
+| Route Files   | Non-Docker apps, VMs, LXC | `config/*.yml` files        |
+
+## Docker Container Configuration
+
+Configure routes for containerized applications using Docker labels.
+
+### Basic Example
+
+```yaml
+services:
+  app:
+    image: nginx
+    container_name: my-app
+    labels:
+      # Hostname aliases (FQDN or subdomain)
+      proxy.aliases: app, app.domain.com
+      # Target port (auto-detected if not specified)
+      proxy.#1.port: 80
+      # Inactivity timeout before sleep (disabled by default)
+      proxy.idle_timeout: 1h
+```
+
+### Wildcard Alias Example
+
+Use a quoted alias in route files when you want one route to answer for any single subdomain under a fixed suffix:
+
+```yaml
+"*.example.com":
+  host: 10.0.0.20
+  port: 8080
+```
+
+This matches:
+
+- `foo.example.com`
+- `bar.example.com`
+
+But not:
+
+- `example.com`
+- `foo.bar.example.com`
+
+Exact aliases still win before wildcard fallback.
+
+### Network Configuration
+
+If your container uses multiple networks, specify which network GoDoxy should use:
+
+```yaml
+services:
+  app:
+    image: app
+    labels:
+      proxy.network: app-network
+    networks:
+      - app-network
+      - app-network-2
+
+networks:
+  app-network:
+  app-network-2:
+```
+
+### Health Check Configuration
+
+Configure health checks to verify route availability:
+
+```yaml
+labels:
+  # Path to check (applied to all aliases)
+  proxy.*.healthcheck.path: /ping
+  # Check interval
+  proxy.*.healthcheck.interval: 10s
+```
+
+Note: in Docker labels, `proxy.*.<field>` means “apply this setting to every listed alias”. It does **not** create a route alias literally named `*.domain.com`. Wildcard host aliases are currently intended for route/file-defined aliases such as `"*.example.com"`.
+
+### Homepage Configuration
+
+Customize how the route appears in the WebUI:
+
+```yaml
+labels:
+  proxy.#1.homepage: |
+    name: App Name
+    icon: "@selfhst/app.svg"
+    description: Application description
+    category: app
+  # Hide specific alias from homepage
+  proxy.#2.homepage.show: false
+```
+
+## Route File Configuration
+
+Route files configure routes for non-Docker applications (VMs, LXC containers, bare-metal).
+
+### File Structure
+
+Place route files in the `config/` directory with descriptive names:
+
+```plaintext
+config/
+├── pve.yml        # Proxmox VE hosts
+├── lxc.yml        # LXC containers
+├── vps.yml        # Remote VPS instances
+└── custom.yml     # Custom applications
+```
+
+### Include Route Files
+
+Add route files (relative to the `config/` directory) to `providers.include` in `config/config.yml`:
+
+```yaml
+providers:
+  include:
+    - pve.yml
+    - lxc.yml
+    - custom.yml
+```
+
+### Basic Route File
+
+```yaml
+# config/app.yml
+app:
+  host: 10.0.9.98
+  port: 80
+  homepage:
+    name: Application
+    icon: "@selfhst/app.svg"
+    description: My application
+    category: app
+
+app-backend:
+  host: 10.0.9.98
+  port: 8080
+  homepage:
+    show: false
+```
+
+### File Server Route
+
+Serve static files from a directory:
+
+```yaml
+blog:
+  scheme: fileserver
+  root: /app/blog/public
+  spa: true
+  index: index.html
+```
+
+### Remote Agent Routes
+
+Route traffic through a remote GoDoxy agent:
+
+```yaml
+api.example.com:
+  host: api.example.com
+  scheme: https
+  port: 443
+  agent: https://10.0.1.2:8890
+```
+
+### Middleware Bypass Overlays
+
+When an entrypoint middleware is active (e.g. OIDC), you can add per-route bypass rules that are promoted into the entrypoint middleware for that route only. This avoids the middleware being evaluated twice. See [Entrypoint Overlay Promotion](/docs/godoxy/advanced-topics/middlewares#entrypoint-overlay-promotion) for details.
+
+### Configuration Reuse with YAML Anchors
+
+Use YAML anchors to share configuration across routes:
+
+```yaml
+x-proxy-common: &proxy-common
+  scheme: https
+  middlewares:
+    hideXForwarded:
+    modifyRequest:
+      setHeaders:
+        Host: $req_host
+
+api.example.com:
+  <<: *proxy-common
+  host: api.example.com
+
+admin.example.com:
+  <<: *proxy-common
+  host: admin.example.com
+```
+
+## Label Syntax Reference
+
+### Full Namespace Syntax (Traefik-style)
+
+```yaml
+services:
+  app:
+    labels:
+      proxy.app.middlewares.request.set_headers.X-Custom-Header: value1,value2
+```
+
+### Inline YAML Syntax
+
+```yaml
+services:
+  app:
+    labels:
+      proxy.app.middlewares.request.set_headers: |
+        - X-Custom-Header: value1
+        - X-Custom-Header2: value2
+```
+
+### Index-Based Alias Configuration
+
+Configure specific aliases by their position:
+
+```yaml
+labels:
+  proxy.aliases: app.domain.com, app-backend.domain.com
+  # #1 points to first alias (app.domain.com)
+  proxy.#1.port: 80
+  # #2 points to second alias (app-backend.domain.com)
+  proxy.#2.port: 8080
+```
+
+### Shortcuts
+
+- `proxy.aliases: app.domain.com, app-backend.domain.com` sets the indexed aliases. Without it, the container name is used.
+- `proxy.ports: 80,8080` maps to `proxy.#1.port: 80` and `proxy.#2.port: 8080`.
+- `proxy.protos`, `proxy.protocols`, and `proxy.schemes` map to indexed `scheme` values.
+- `proxy.hosts` maps to indexed `host` values.
+- Other scalar shortcuts map by index to their singular route fields: `proxy.binds`, `proxy.roots`, `proxy.spas`, `proxy.indexes`, `proxy.no_tls_verifies`, `proxy.response_header_timeouts`, `proxy.max_conns_per_hosts`, `proxy.disable_compressions`, `proxy.ssl_server_names`, `proxy.ssl_trusted_certificates`, `proxy.ssl_certificates`, `proxy.ssl_certificate_keys`, `proxy.agents`, `proxy.inbound_mtls_profiles`, `proxy.rule_files`, `proxy.tls_terminations`, `proxy.proxy_protocol_headers`.
+- Do not combine a shortcut item with the matching full label (`proxy.ports` plus `proxy.#1.port`, `proxy.app.port`, or `proxy.*.port`); this is a configuration error.
+
+## Property Reference
+
+### Core Proxy Properties
+
+| Property        | Description              | Default                                                     | Values                                      |
+| --------------- | ------------------------ | ----------------------------------------------------------- | ------------------------------------------- |
+| `scheme`        | Route protocol           | Auto-detected                                               | `http`, `https`, `tcp`, `udp`, `fileserver` |
+| `host`          | Target hostname/IP       | Docker: client IP<br/>File: `localhost`                     | IP or hostname                              |
+| `port`          | Listening and proxy port | `80:proxy_port`+`443:proxy_port` (proxy port auto-detected) | `1-65535` or `1-65535:1-65535`              |
+| `agent`         | Upstream agent           | None                                                        | Agent name or URL                           |
+| `no_tls_verify` | Skip TLS verification    | `false`                                                     | `true`, `false`                             |
+
+### Stream Properties (TCP/UDP)
+
+| Property                      | Description                            | Default                                 | Values           |
+| ----------------------------- | -------------------------------------- | --------------------------------------- | ---------------- |
+| `port`                        | Listening and proxy port               | `0:lowest_port` (random listening port) | `from:to` format |
+| `bind`                        | Bind address                           | `0.0.0.0`                               | IP address       |
+| `relay_proxy_protocol_header` | Relay PROXY protocol header (TCP only) | `false`                                 | boolean          |
+| `tls_termination`             | Terminate TLS on shared `HTTPS_ADDR`, proxy plaintext upstream (TCP only; requires `autocert`) | `false`                                 | boolean          |
+
+#### TCP on the HTTPS listener (`HTTPS_ADDR`)
+
+When a **TCP** route listens on the same address as the HTTPS entrypoint, GoDoxy uses **TLS SNI** to choose the route (short alias or FQDN, consistent with HTTP). By default the connection is **TLS passthrough**: ciphertext is copied to the upstream. Set **`tls_termination: true`** only on TCP routes listening on the configured shared `HTTPS_ADDR`; route validation rejects other listeners, and route registration rejects termination unless an **`autocert`** provider is configured. With termination enabled, GoDoxy matches ClientHello SNI, completes TLS with **`autocert`**, and forwards a plaintext stream to `host` and the proxy side of `port`.
+
+### HTTP-Specific Properties
+
+| Property                  | Description                 | Default       | Values              |
+| ------------------------- | --------------------------- | ------------- | ------------------- |
+| `bind`                    | Bind to specific IP address | `0.0.0.0`     | IP address          |
+| `no_tls_verify`           | Skip TLS verification       | `false`       | boolean             |
+| `response_header_timeout` | Response header timeout     | `60s`         | duration            |
+| `max_conns_per_host`      | Max upstream connections per host | `1000` | integer             |
+| `disable_compression`     | Disable gzip compression    | `false`       | boolean             |
+| `ssl_server_name`         | SNI server name             | Auto          | string              |
+| `ssl_trusted_certificate` | CA certificate path         | None          | file path           |
+| `ssl_certificate`         | Client certificate path     | None          | file path           |
+| `ssl_certificate_key`     | Client key path             | None          | file path           |
+| `ssl_protocols`           | Allowed TLS versions        | All supported | `TLSv1.0`–`TLSv1.3` |
+
+### File Server Properties
+
+| Property | Description                     | Default       | Values         |
+| -------- | ------------------------------- | ------------- | -------------- |
+| `root`   | Document root directory         | Required      | directory path |
+| `spa`    | Single-page application mode    | `false`       | boolean        |
+| `index`  | Default index file for SPA mode | `/index.html` | filename       |
+
+### Sleep & Wake Properties
+
+| Property          | Description               | Default        | Values                   |
+| ----------------- | ------------------------- | -------------- | ------------------------ |
+| `idle_timeout`    | Inactivity before sleep   | Disabled       | duration (e.g., `1h30s`) |
+| `wake_timeout`    | Wait time for wake        | `3m`           | duration                 |
+| `stop_method`     | Stop method after idle    | `stop`         | `stop`, `pause`, `kill`  |
+| `stop_timeout`    | Timeout for stop command  | `1m`           | duration                 |
+| `stop_signal`     | Signal for stop/kill      | Docker default | Signal name              |
+| `start_endpoint`  | Required wake endpoint    | Any            | relative path            |
+| `no_loading_page` | Disable wake loading page | `false`        | boolean                  |
+
+### Label-Only Properties
+
+| Property  | Description                                      | Default          | Values                                    |
+| --------- | ------------------------------------------------ | ---------------- | ----------------------------------------- |
+| `aliases` | Route hostnames                                  | `container_name` | comma-separated                           |
+| `exclude` | Exclude proxying and/or GoDoxy health monitoring | `false`          | boolean; `proxy`, `healthcheck`, or `all` |
+| `network` | Docker network                                   | First available  | network name                              |
+
+`proxy.exclude` accepts a boolean or a comma-separated list:
+
+- `true` keeps the original behavior and is equivalent to `proxy`: the container's routes are excluded from proxying, while health monitoring remains enabled.
+- `healthcheck` applies `healthcheck.disable: true` to every route alias. Docker health monitoring remains enabled when the container defines a Docker healthcheck.
+- `proxy,healthcheck` disables both behaviors.
+- `all` is equivalent to `proxy,healthcheck` and cannot be combined with another value.
+- `false` enables neither exclusion.
+
+Unknown values and invalid combinations are reported as container configuration errors.
+
+The route details page displays **Container Exclusion** as `none`, `proxy`, `healthcheck`, or `all`.
+
+## Docker Troubleshooting
+
+### Containers Not Appearing
+
+Ensure containers expose their ports:
+
+```yaml
+services:
+  nginx:
+    expose:
+      - "80"
+```
+
+### Common Issues
+
+1. **Port not detected**: Verify `expose` or `ports` are defined
+2. **Wrong network**: Specify `proxy.network` if using multiple networks
+3. **Alias not working**: Ensure FQDN matches DNS records

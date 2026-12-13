@@ -1,0 +1,16 @@
+{
+  "title": "Getting Started",
+  "icon": "Rocket",
+  "pages": [
+    "Basics",
+    "Configuring-GoDoxy",
+    "Configuring-Routes",
+    "DNS-01-Providers",
+    "Examples",
+    "OIDC",
+    "Multi-Docker-Nodes",
+    "Proxmox",
+    "Environment-Variables"
+  ],
+  "defaultOpen": true
+}

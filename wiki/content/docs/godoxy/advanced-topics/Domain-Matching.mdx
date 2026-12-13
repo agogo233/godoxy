@@ -1,0 +1,164 @@
+---
+title: Domain Matching
+description: How short aliases, FQDNs, wildcard aliases, match_domains, and dashboard URLs resolve
+---
+
+GoDoxy matches incoming `Host` headers (and HTTPS SNI) against route aliases:
+
+| Alias Type | Example | Matches |
+| --- | --- | --- |
+| **Short alias** | `app` | `app.<matched-domain>` (or `app.*` if `match_domains` is unset) |
+| **FQDN alias** | `app.example.com` | Only `app.example.com` |
+| **Wildcard alias** | `"*.example.com"` (route files only) | One-label subdomains like `foo.example.com` — **not** `example.com` or `a.b.example.com` |
+
+### Docker
+
+By default, a container's short alias is its `container_name` unless `proxy.aliases` is set.
+
+### General
+
+#### Without `match_domains`
+
+If `match_domains` is not set in `config.yml`, below will match route with short alias `app`:
+
+- `app.anydomain.com`
+- `app.*.anydomain.com`
+- ...
+
+Below will match route with FQDN alias `app.example.com`:
+
+- `app.example.com`
+
+Below will match route with wildcard alias `*.example.com`:
+
+- `foo.example.com`
+- `bar.example.com`
+
+And will **not** match:
+
+- `example.com`
+- `foo.bar.example.com`
+
+#### Using `match_domains`
+
+Use this to restrict which base domains are valid.
+
+With `match_domains` in `config.yml`:
+
+```yaml
+match_domains:
+  - example.com
+  - example.org
+```
+
+Then a short alias `app` can be accessed only at:
+
+- `app.example.com`
+- `app.example.org`
+
+And a route with FQDN alias `app.example.com` can be accessed at:
+
+- `app.example.com`
+
+And a wildcard alias `*.example.com` can be accessed only at one-label subdomains such as:
+
+- `foo.example.com`
+- `bar.example.com`
+
+but not:
+
+- `foo.bar.example.com`
+
+## Public URLs and dashboard links
+
+The route list and detail APIs expose `public_urls` for HTTP routes. These URLs
+come from configured domains and listeners, so calling the API by IP address
+or through another hostname does not change them.
+
+With `match_domains: [example.com, example.org]`, `app.dev` produces
+`https://app.dev.example.com` and `https://app.dev.example.org`. An alias equal
+to a configured domain, or ending in that domain at a label boundary, is used
+as-is. For example, `app.example.com` is complete, while `notexample.com` still
+receives the configured domain suffix.
+
+HTTPS is used when the shared HTTPS listener is enabled; otherwise HTTP is
+used. Nondefault listener ports are included. Routes on dedicated HTTPS ports
+use those ports. External port or protocol translation is not inferred.
+Excluded routes and TCP/UDP streams do not have public HTTP URLs.
+
+Dashboard links (`/api/v1/homepage/items`) derive from the incoming request's
+scheme and host unless `homepage.url` overrides them. GoDoxy resolves the base
+domain against `match_domains` (or strips the leading subdomain) and treats a
+dotted alias as an FQDN only when it matches a configured domain, so dotted
+short aliases keep their base domain. Requests made by IP address or `localhost`
+fall back to the route's first computed `public_urls` entry. This keeps
+dashboard links working behind upstream reverse proxies, tunnels, non-default
+ports, and multi-domain setups while leaving `/api/v1/route/list` and
+`/api/v1/route/:which` `public_urls` unchanged.
+
+## Priority
+
+Host resolution order is:
+
+1. existing exact/FQDN or short-alias domain match
+2. wildcard alias fallback
+
+This keeps normal exact-route matching fast while still allowing wildcard aliases.
+
+## Route file example
+
+Quote wildcard aliases in YAML route files:
+
+```yaml
+"*.example.com":
+  host: 10.0.0.20
+  port: 8080
+```
+
+#### Use case example for `match_domains`
+
+Given your main domain is `my.app`:
+
+- Add `my.app` to `autocert.domains` and `match_domains` in `config.yml`.
+
+  ```yaml
+  autocert:
+    domains:
+      - my.app
+  match_domains:
+    - my.app
+  ```
+
+- Use short aliases like `adguard` and `sonarr` when you want them accessible under your main domain.
+
+  ```yaml
+  services:
+    adguard: # adguard.my.app
+      ...
+      labels:
+        proxy.aliases: adguard
+    sonarr: # sonarr.my.app
+      ...
+      labels:
+        proxy.aliases: sonarr
+  ```
+
+- Use FQDN aliases like `adguard.other.app` and `sonarr.other.app` when you want them accessible under other domains.
+
+  ```yaml
+  # docker compose
+  services:
+    adguard:
+      ...
+      labels:
+        proxy.aliases: adguard.other.app
+    sonarr:
+      ...
+      labels:
+        proxy.aliases: sonarr.other.app
+
+  # config.yml
+  autocert:
+    domains:
+      - my.app
+  ```

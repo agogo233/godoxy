@@ -1,0 +1,75 @@
+---
+title: Real IP
+description: Resolve client IP from proxy headers
+---
+
+<Callout type="info">
+  Recommended for entrypoint - affects `$remote_addr`, `$remote_host`, logs, and
+  CIDRWhitelist.
+</Callout>
+
+| Option      | Description       | Default     | Required |
+| ----------- | ----------------- | ----------- | -------- |
+| `header`    | Real IP header    | `X-Real-IP` | No       |
+| `from`      | Trusted IP/CIDR/hostname sources | -           | Yes      |
+| `recursive` | Recursive mode    | `false`     | No       |
+
+`from` accepts `host:<name>` as well as static addresses. A hostname proxy is
+not trusted before its first successful lookup. See
+[hostname resolution and failure behavior](../../Access-Control#hostname-address-sources).
+
+## Recursive Mode
+
+GoDoxy flattens comma-separated values across all matching header lines and
+evaluates addresses from right to left:
+
+- `true`: Walks right to left across trusted `from` proxies and stops at the first non-trusted address (or fails closed on the first invalid token).
+- `false`: Selects the rightmost entry (including a trusted address) and fails closed if that entry is invalid.
+
+### Expected Behavior
+
+```yaml
+from: [192.168.0.0/16, 10.0.0.0/8]
+header: X-Forwarded-For
+```
+
+```text
+X-Forwarded-For: 1.2.3.4, 192.168.0.123, 10.0.0.123
+```
+
+Repeated `X-Forwarded-For` header lines are flattened in order and behave the same way.
+
+| Recursive | Result       |
+| --------- | ------------ |
+| `true`    | `1.2.3.4`    |
+| `false`   | `10.0.0.123` |
+
+## Examples
+
+### Entrypoint
+
+```yaml
+entrypoint:
+  middlewares:
+    - use: real_ip
+      header: X-Real-IP
+      from: [127.0.0.1, 192.168.0.0/16]
+```
+
+### Docker Labels
+
+```yaml
+proxy.#1.middlewares.real_ip: |
+  header: X-Real-IP
+  from: [127.0.0.1, 192.168.0.0/16]
+```
+
+### Route Files
+
+```yaml
+myapp:
+  middlewares:
+    real_ip:
+      header: X-Real-IP
+      from: [127.0.0.1, 192.168.0.0/16]
+```

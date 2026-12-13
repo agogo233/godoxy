@@ -1,0 +1,76 @@
+---
+title: Setup
+description: Setup GoDoxy
+icon: House
+---
+
+<Callout type="info">
+`https://docs.godoxy.dev` serves versioned documentation for each GoDoxy release line.
+
+Click **Docs** in the WebUI title bar to open the docs matching the version you are running, or switch versions from the sidebar dropdown.
+
+</Callout>
+
+## Prerequisites
+
+1. **Linux host** (`amd64` or `arm64`) with Docker Engine and Docker Compose (or Podman).
+2. **Wildcard DNS record** pointing to the machine running GoDoxy (public DNS or local DNS such as AdGuard Home / Pi-hole):
+   - **A record**: `*.yourdomain.com` -> `10.0.10.1`
+   - **AAAA record** (if using IPv6): `*.yourdomain.com` -> `::ffff:a00:a01`
+3. **TLS certificates (optional for initial testing)**:
+   - For automatic wildcard HTTPS, prepare API credentials for a [supported DNS-01 provider](getting-started/DNS-01-Providers) (such as Cloudflare), or mount existing certificates with `provider: local`.
+   - For **HTTP-only mode**, leave `GODOXY_HTTPS_ADDR` empty and set `GODOXY_API_JWT_SECURE=false` (see [Environment Variables](getting-started/Environment-Variables)).
+
+## Automatic
+
+<Callout type="warn">
+GoDoxy is designed to be running in `host` network mode, do not change it.
+
+To change listening ports, modify `.env`.
+
+</Callout>
+
+1. Prepare a new directory for docker compose and config files.
+
+2. Run setup script inside the directory
+
+   ```shell
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/yusing/godoxy/main/scripts/setup.sh)"
+   ```
+
+3. You may now do some extra configuration on WebUI `https://godoxy.yourdomain.com`
+
+## Manual Setup
+
+1. Make `config` directory then grab `config.example.yml` into `config/config.yml`
+
+   ```shell
+   mkdir -p config && wget https://raw.githubusercontent.com/yusing/godoxy/main/config.example.yml -O config/config.yml
+   ```
+
+2. Grab `.env.example` into `.env`
+
+   ```shell
+   wget https://raw.githubusercontent.com/yusing/godoxy/main/.env.example -O .env
+   ```
+
+3. Grab `compose.example.yml` into `compose.yml`
+
+   ```shell
+   wget https://raw.githubusercontent.com/yusing/godoxy/main/compose.example.yml -O compose.yml
+   ```
+
+4. Edit `.env` (set `GODOXY_API_USER`, `GODOXY_API_PASSWORD`, `GODOXY_API_JWT_SECRET`, `TZ`, `GODOXY_UID`, `GODOXY_GID`) and `config/config.yml` (configure `autocert` and `match_domains`).
+
+5. Start GoDoxy:
+
+   ```shell
+   docker compose up -d
+   ```
+
+## Next Steps
+
+- [Basics](getting-started/Basics) — How container auto-discovery, labels, and health checks work
+- [Configuring GoDoxy](getting-started/Configuring-GoDoxy) — `config.yml`, entrypoints, and providers
+- [Configuring Routes](getting-started/Configuring-Routes) — Docker labels and non-Docker route files
+- [Troubleshooting & FAQ](Troubleshooting) — Common setup, DNS, certificate, and routing fixes

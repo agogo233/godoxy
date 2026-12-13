@@ -1,0 +1,17 @@
+{
+  "title": "Advanced Topics",
+  "icon": "Brain",
+  "pages": [
+    "Access-Control",
+    "Certificates",
+    "Domain-Matching",
+    "Idle-Sleep",
+    "Inbound-MTLS",
+    "Health-Monitoring",
+    "Notifications",
+    "Load-Balancing",
+    "rule-based-routing",
+    "middlewares"
+  ],
+  "defaultOpen": true
+}
