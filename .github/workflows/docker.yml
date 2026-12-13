@@ -27,10 +27,9 @@ jobs:
           - target: socket-proxy
             image_name: socket-proxy
     steps:
-      - name: Checkout (with submodules)
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: recursive
           fetch-depth: 0
 
       - name: Compute lowercase namespace and version
