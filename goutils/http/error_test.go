@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"testing"
 
@@ -26,6 +27,8 @@ func TestIsUnexpectedError(t *testing.T) {
 	}
 
 	expect.False(t, IsUnexpectedError(http2.StreamError{Code: http2.ErrCodeCancel}))
+	expect.False(t, IsUnexpectedError(net.ErrClosed))
+	expect.False(t, IsUnexpectedError(fmt.Errorf("closed: %w", net.ErrClosed)))
 	expect.True(t, IsUnexpectedError(errors.New("ordinary error")))
 }
 

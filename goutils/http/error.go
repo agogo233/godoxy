@@ -2,6 +2,7 @@ package httputils
 
 import (
 	"errors"
+	"net"
 	"reflect"
 
 	"golang.org/x/net/http2"
@@ -26,6 +27,9 @@ func IsUnexpectedError(err error) bool {
 		return false
 	}
 	if errors.Is(err, errStreamClosed) || errors.Is(err, errClientDisconnected) || errors.Is(err, errClosedResponseBody) {
+		return false
+	}
+	if errors.Is(err, net.ErrClosed) {
 		return false
 	}
 
