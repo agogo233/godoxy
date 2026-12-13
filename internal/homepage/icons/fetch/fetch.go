@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -42,6 +43,18 @@ func FetchResultWithErrorf(statusCode int, msgFmt string, args ...any) (Result, 
 
 func FetchResultOK(icon []byte, contentType string) (Result, error) {
 	return Result{Icon: icon, contentType: contentType}, nil
+}
+
+const (
+	FaviconCSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+)
+
+// SetSecurityHeaders hardens HTTP responses that serve raw fetched icon bytes
+// (especially image/svg+xml) against active script execution and MIME sniffing
+// if navigated to directly as a top-level document.
+func SetSecurityHeaders(h http.Header) {
+	h.Set("Content-Security-Policy", FaviconCSP)
+	h.Set("X-Content-Type-Options", "nosniff")
 }
 
 func GinError(c *gin.Context, statusCode int, err error) {
@@ -250,11 +263,15 @@ func findIconSlow(ctx context.Context, r httpRoute, uri string, stack []string) 
 				return findIconSlow(ctx, r, loc, append(stack, newReq.URL.Path))
 			}
 		}
-		return FetchResultWithErrorf(c.status, "upstream error: status %d, %s", c.status, c.data)
+		return FetchResultWithErrorf(c.status, "upstream error: status %d", c.status)
 	}
 	// return icon data
 	if !httputils.GetContentType(c.header).IsHTML() {
-		return FetchResultOK(c.data, c.header.Get("Content-Type"))
+		contentType, ok := validateIconResponse(c.header.Get("Content-Type"), c.data)
+		if !ok {
+			return FetchResultWithErrorf(http.StatusNotFound, "not an image")
+		}
+		return FetchResultOK(c.data, contentType)
 	}
 	// try extract from "link[rel=icon]" from path "/"
 	doc, err := goquery.NewDocumentFromReader(bytes.NewBuffer(c.data))
@@ -282,5 +299,45 @@ func findIconSlow(ctx context.Context, r httpRoute, uri string, stack []string) 
 		return FetchIconAbsolute(ctx, href)
 	default:
 		return findIconSlow(ctx, r, href, append(stack, newReq.URL.Path))
+	}
+}
+
+// validateIconResponse returns the content type to serve a scraped icon with,
+// or false when the payload is not an image. Upstreams often mislabel icons
+// (application/x-icon, text/plain, ...), so a non-image declared type defers
+// to the payload, which is then served under the detected image type rather
+// than the declared one.
+func validateIconResponse(rawContentType string, data []byte) (string, bool) {
+	if len(data) == 0 {
+		return "", false
+	}
+	ct, _, _ := mime.ParseMediaType(rawContentType)
+	if strings.HasPrefix(ct, "image/") {
+		return rawContentType, true
+	}
+	if isSVGPayload(data) {
+		return "image/svg+xml", true
+	}
+	detected := http.DetectContentType(data)
+	if strings.HasPrefix(detected, "image/") {
+		return detected, true
+	}
+	return "", false
+}
+
+func isSVGPayload(data []byte) bool {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 {
+		return false
+	}
+	dec := xml.NewDecoder(bytes.NewReader(trimmed))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if se, ok := tok.(xml.StartElement); ok {
+			return strings.EqualFold(se.Name.Local, "svg")
+		}
 	}
 }

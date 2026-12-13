@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -24,9 +25,9 @@ const endMarker = "[autocert-providers-end]: #"
 var docPaths = []string{
 	"internal/autocert/README.md",
 	"internal/dnsproviders/README.md",
-	"webui/wiki/content/docs/impl/internal-autocert.mdx",
-	"webui/wiki/content/docs/impl/internal-dnsproviders.mdx",
-	"webui/wiki/content/docs/godoxy/getting-started/DNS-01-Providers.mdx",
+	"wiki/content/docs/impl/internal-autocert.mdx",
+	"wiki/content/docs/impl/internal-dnsproviders.mdx",
+	"wiki/content/docs/godoxy/getting-started/DNS-01-Providers.mdx",
 }
 
 func providerNames() []string {
@@ -172,6 +173,19 @@ func checkSchemas(root string, want []string) error {
 	return nil
 }
 
+// hasWikiDir reports whether the wiki submodule is checked out. An
+// uninitialized submodule leaves an empty wiki directory, so probe its content.
+func hasWikiDir(root string) (bool, error) {
+	info, err := os.Stat(filepath.Join(root, "wiki", "content", "docs"))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return info.IsDir(), nil
+}
+
 func generate(root string, check bool) error {
 	names := providerNames()
 	providerTypes, err := renderTypes(names)
@@ -181,7 +195,14 @@ func generate(root string, check bool) error {
 	if err := updateFile(root, typePath, providerTypes, check); err != nil {
 		return err
 	}
+	hasWiki, err := hasWikiDir(root)
+	if err != nil {
+		return err
+	}
 	for _, path := range docPaths {
+		if !hasWiki && strings.HasPrefix(path, "wiki/") {
+			continue
+		}
 		current, err := os.ReadFile(filepath.Join(root, path))
 		if err != nil {
 			return fmt.Errorf("read %s: %w", path, err)

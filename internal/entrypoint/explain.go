@@ -17,7 +17,6 @@ import (
 	"github.com/yusing/godoxy/internal/net/gphttp/middleware"
 	"github.com/yusing/godoxy/internal/route/routes"
 	"github.com/yusing/godoxy/internal/routing"
-	strutils "github.com/yusing/goutils/strings"
 	"golang.org/x/net/http/httpguts"
 )
 
@@ -165,7 +164,7 @@ func (ep *Entrypoint) Explain(req ExplainRequest) (*ExplainResult, error) {
 	}
 	route, err := srv.resolveRequestRoute(r)
 	if err != nil {
-		if errors.Is(err, errSecureRouteRequiresSNI) || errors.Is(err, errSecureRouteMisdirected) {
+		if errors.Is(err, errSecureRouteRequiresTLS) || errors.Is(err, errSecureRouteRequiresSNI) || errors.Is(err, errSecureRouteMisdirected) {
 			result.Decision, result.DecidedBy, result.Detail = ExplainDenied, "entrypoint", err.Error()
 			return result, nil
 		}
@@ -235,7 +234,11 @@ func (ep *Entrypoint) Explain(req ExplainRequest) (*ExplainResult, error) {
 			return nil, err
 		}
 		if overlay != nil {
-			mid = overlay.middleware
+			// A returned overlay carries the chain rebuilt with the promoted route
+			// bypass; fall back to the entrypoint's own chain when it does not.
+			if overlay.middleware != nil {
+				mid = overlay.middleware
+			}
 			routeOverlay = overlay
 		}
 		var proceed bool
@@ -270,7 +273,7 @@ func (ep *Entrypoint) Explain(req ExplainRequest) (*ExplainResult, error) {
 	} else {
 		for name := range route.RouteMiddlewares() {
 			if routeOverlay != nil {
-				if _, consumed := routeOverlay.consumedMiddlewares[strutils.ToLowerNoSnake(name)]; consumed {
+				if _, consumed := routeOverlay.consumedMiddlewares[middleware.CanonicalMiddlewareKey(name)]; consumed {
 					continue
 				}
 			}

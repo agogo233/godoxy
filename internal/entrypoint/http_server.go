@@ -49,6 +49,9 @@ type httpServer struct {
 }
 
 type routeEntrypointOverlay struct {
+	// middleware is the entrypoint chain rebuilt with the promoted route bypass
+	// rules. A returned overlay always carries it, so the route runs its own
+	// middleware instances; a route without an overlay keeps the shared chain.
 	middleware          *middleware.Middleware
 	consumedBypass      map[string]struct{}
 	consumedMiddlewares map[string]struct{}
@@ -207,7 +210,7 @@ func (srv *httpServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r = accesslog.WithRequestInfo(r)
 	}
 	switch {
-	case errors.Is(err, errSecureRouteRequiresSNI), errors.Is(err, errSecureRouteMisdirected),
+	case errors.Is(err, errSecureRouteRequiresTLS), errors.Is(err, errSecureRouteRequiresSNI), errors.Is(err, errSecureRouteMisdirected),
 		errors.Is(err, errStrictSNIRequired), errors.Is(err, errStrictSNIMisdirected):
 		http.Error(w, err.Error(), http.StatusMisdirectedRequest)
 		return
@@ -227,7 +230,13 @@ func (srv *httpServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if overlay != nil {
-				entrypointMiddleware = overlay.middleware
+				// A returned overlay always carries the chain rebuilt for this route, so
+				// its stateful middlewares (e.g. rate_limit) get instances of their own
+				// instead of the entrypoint's shared ones. Routes without an overlay keep
+				// serving the shared chain and its state.
+				if overlay.middleware != nil {
+					entrypointMiddleware = overlay.middleware
+				}
 				if len(overlay.consumedBypass) > 0 || len(overlay.consumedMiddlewares) > 0 {
 					next = func(w http.ResponseWriter, req *http.Request) {
 						route.ServeHTTP(w, middleware.WithConsumedRouteOverlays(
@@ -270,7 +279,10 @@ func (srv *httpServer) getRouteEntrypointOverlay(route routing.HTTPRoute) (*rout
 	if buildErr != nil {
 		return nil, buildErr
 	}
-	if overlay.middleware == nil {
+	// Without promotion there is nothing route-specific to apply: returning nil keeps
+	// the caller on the entrypoint's shared chain. Any returned overlay carries the
+	// rebuilt chain plus the consumed-route-entry markers.
+	if overlay.middleware == nil && len(overlay.consumedBypass) == 0 && len(overlay.consumedMiddlewares) == 0 {
 		return nil, errNoRouteEntrypointOverlay
 	}
 	return overlay, nil
@@ -351,8 +363,25 @@ func (srv *httpServer) resolveRequestRoute(req *http.Request) (routing.HTTPRoute
 	if req.TLS != nil && srv.ep.cfg.StrictSNI && !sameHTTPRoute(hostRoute, srv.FindRoute(req.TLS.ServerName)) {
 		return nil, errStrictSNIMisdirected
 	}
-	// Skip per-route mTLS resolution if no TLS or a global mTLS profile is configured
-	if req.TLS == nil || srv.ep.cfg.InboundMTLSProfile != "" {
+	if req.TLS == nil {
+		_, globalSecure, err := srv.resolveInboundMTLSProfileForGlobal()
+		if err != nil {
+			return nil, err
+		}
+		if globalSecure {
+			return nil, errSecureRouteRequiresTLS
+		}
+		_, hostSecure, err := srv.resolveInboundMTLSProfileForRoute(hostRoute)
+		if err != nil {
+			return nil, err
+		}
+		if hostSecure {
+			return nil, errSecureRouteRequiresTLS
+		}
+		return hostRoute, nil
+	}
+	// Skip per-route mTLS resolution if a global mTLS profile is configured
+	if srv.ep.cfg.InboundMTLSProfile != "" {
 		return hostRoute, nil
 	}
 

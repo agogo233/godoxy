@@ -3,6 +3,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -12,7 +13,7 @@ import (
 	godoxy "github.com/yusing/godoxy/internal/env"
 )
 
-const wikiPath = "webui/wiki/content/docs/godoxy/getting-started/Environment-Variables.mdx"
+const wikiPath = "wiki/content/docs/godoxy/getting-started/Environment-Variables.mdx"
 const migration = `Use GODOXY_ names for GoDoxy settings.
 Older names still work. GoDoxy uses the first non-empty value:
 
@@ -92,12 +93,36 @@ func render() (example, wiki []byte) {
 	return []byte(e.String()), []byte(strings.TrimRight(w.String(), "\n") + "\n")
 }
 
+// hasWikiDir reports whether the wiki submodule is checked out. An
+// uninitialized submodule leaves an empty wiki directory, so probe its content.
+func hasWikiDir(root string) (bool, error) {
+	info, err := os.Stat(filepath.Join(root, "wiki", "content", "docs"))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return info.IsDir(), nil
+}
+
 func generate(root string, check bool) error {
 	example, wiki := render()
-	for _, file := range []struct {
+	hasWiki, err := hasWikiDir(root)
+	if err != nil {
+		return err
+	}
+	targets := []struct {
 		path string
 		data []byte
-	}{{".env.example", example}, {wikiPath, wiki}} {
+	}{{".env.example", example}}
+	if hasWiki {
+		targets = append(targets, struct {
+			path string
+			data []byte
+		}{wikiPath, wiki})
+	}
+	for _, file := range targets {
 		path := filepath.Join(root, file.path)
 		if check {
 			current, err := os.ReadFile(path)
