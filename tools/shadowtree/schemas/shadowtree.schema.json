@@ -1,0 +1,457 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "id": "https://raw.githubusercontent.com/yusing/shadowtree/main/schemas/shadowtree.schema.json",
+  "title": "Shadowtree config",
+  "description": "Configuration for Shadowtree development recipes.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema URL for editors that read schema declarations from TOML."
+    },
+    "include": {
+      "type": "array",
+      "description": "Shadowtree TOML config files to merge before this config. Paths are resolved relative to the including config file; later layers override earlier layers.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^\\S(?:.*\\S)?$"
+      }
+    },
+    "profile": {
+      "type": "string",
+      "enum": ["go", "node", "rust"],
+      "description": "Recipe profile. Set to \"go\", \"node\", or \"rust\" to enable built-in recipes for this config."
+    },
+    "shell": {
+      "$ref": "#/definitions/shell"
+    },
+    "shell_prelude": {
+      "$ref": "#/definitions/shellScript",
+      "description": "Shell code prepended to every script command after placeholder expansion. In sh/bash, a literal command-position @recipe invokes that recipe directly."
+    },
+    "env": {
+      "$ref": "#/definitions/env"
+    },
+    "vars": {
+      "$ref": "#/definitions/vars"
+    },
+    "var_commands": {
+      "$ref": "#/definitions/commandsMap"
+    },
+    "enum_sets": {
+      "$ref": "#/definitions/enumSets"
+    },
+    "recipes": {
+      "$ref": "#/definitions/recipes"
+    }
+  },
+  "definitions": {
+    "env": {
+      "type": "object",
+      "description": "Environment variables passed to recipe commands. Values may use placeholders.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "vars": {
+      "type": "object",
+      "description": "Static placeholder values. Use {NAME} in vars, env, cmd, pre, post, for_each, shell_prelude, workdir, sync_out, sync_out_exclude, and log.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!run_id$)[A-Za-z_][A-Za-z0-9_]*$": {
+          "type": "string",
+          "description": "Placeholder value available as {NAME}. The built-in run_id name is reserved."
+        }
+      }
+    },
+    "commandsMap": {
+      "type": "object",
+      "description": "Commands evaluated to produce shared placeholder values.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!run_id$)[A-Za-z_][A-Za-z0-9_]*$": {
+          "$ref": "#/definitions/command"
+        }
+      }
+    },
+    "enumSets": {
+      "type": "object",
+      "description": "Named static enum commands shared by argument values and for_each. Values use command syntax; runtime requires each to be one non-empty direct @enum command.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!run_id$)[A-Za-z_][A-Za-z0-9_]*$": {
+          "$ref": "#/definitions/command"
+        }
+      }
+    },
+    "recipes": {
+      "type": "object",
+      "description": "Named development recipes. Names beginning with _ are hidden from CLI recipe lists and shell recipe-name completion unless --verbose is enabled; they remain invocable. Reserved names such as recipes, init, config, exec, completion, enum, glob, go-main-packages, go-modules, go-packages, help, lines, retry, vars, version, __complete, and built-in @ command identifiers are not valid recipe names.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!(?:__complete|completion|config|enum|enum_set|exec|glob|go-main-packages|go-modules|go-packages|help|init|lines|recipes|retry|vars|version)$).*$": {
+          "$ref": "#/definitions/recipe"
+        }
+      },
+      "x-taplo": {
+        "initKeys": ["test"]
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "description": "A Shadowtree recipe. Sandboxed recipes run in a disposable workspace unless sandboxed is false.",
+      "additionalProperties": false,
+      "properties": {
+        "help": {
+          "type": "string",
+          "description": "Short help text shown by shadowtree help, shadowtree recipes, and shell completion."
+        },
+        "arguments": {
+          "$ref": "#/definitions/arguments"
+        },
+        "presets": {
+          "$ref": "#/definitions/recipePresets"
+        },
+        "requires": {
+          "$ref": "#/definitions/requirements"
+        },
+        "vars": {
+          "$ref": "#/definitions/vars",
+          "description": "Recipe-local placeholder values. These override top-level vars and may reference other vars."
+        },
+        "shell": {
+          "$ref": "#/definitions/shell"
+        },
+        "shell_prelude": {
+          "$ref": "#/definitions/shellScript",
+          "description": "Recipe-local shell code appended after the top-level shell_prelude and expanded with recipe placeholders."
+        },
+        "sandboxed": {
+          "type": "boolean",
+          "description": "Whether to run this recipe in a disposable workspace. Defaults to true.",
+          "default": true
+        },
+        "for_each": {
+          "$ref": "#/definitions/command",
+          "description": "Optional value-provider command. When set, Shadowtree runs cmd once per candidate. Supports the same builtins as argument values, such as @enum, @lines, @glob, @go-modules, @go-packages, @go-main-packages, @recipes, and @vars."
+        },
+        "workdir": {
+          "type": "string",
+          "description": "Optional relative working directory for the main command. With for_each, this is expanded per item and may use {item}, {item_help}, and {item_index}."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "On an override of a profile recipe, keep that recipe's --all plan: after pre, cmd runs once per discovered target from the target's module, with the profile recipe's target argument, such as {pkg}, bound to each target. Outside cmd, that argument keeps its default. Cannot be combined with for_each or workdir.",
+          "default": false
+        },
+        "cmd": {
+          "$ref": "#/definitions/command",
+          "description": "Required main command. Use {@} in cmd to splice leftover recipe CLI args. Recipes with for_each may also use {item}, {item_help}, and {item_index}."
+        },
+        "pre": {
+          "$ref": "#/definitions/stageCommands",
+          "description": "Commands run before the main command. May be an array of command strings or a table with cmd and optional timeout."
+        },
+        "post": {
+          "$ref": "#/definitions/stageCommands",
+          "description": "Commands run after the main command. May be an array of command strings or a table with cmd and optional timeout."
+        },
+        "env": {
+          "$ref": "#/definitions/env"
+        },
+        "sync_out": {
+          "$ref": "#/definitions/syncOut"
+        },
+        "sync_out_exclude": {
+          "$ref": "#/definitions/syncOutExclude"
+        },
+        "log": {
+          "type": "string",
+          "description": "Recipe log file path. Values may use placeholders, including the built-in {run_id}. Paths must be relative and stay under the active config file directory."
+        },
+        "log_stages": {
+          "$ref": "#/definitions/logStages"
+        },
+        "log_tee": {
+          "type": "boolean",
+          "description": "Whether logged stage output is also written to the terminal. Defaults to true when log is set.",
+          "default": true
+        }
+      },
+      "dependencies": {
+        "log_stages": ["log"],
+        "log_tee": ["log"]
+      },
+      "x-taplo": {
+        "initKeys": ["help", "cmd", "arguments"]
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "description": "Recipe-local tool requirements checked before any recipe commands run. Required missing tools fail the recipe; optional missing tools warn and continue.",
+      "additionalProperties": false,
+      "properties": {
+        "commands": {
+          "$ref": "#/definitions/requirementCommandList",
+          "description": "Required executable basenames, not paths, that must already be present on PATH."
+        },
+        "optional_commands": {
+          "$ref": "#/definitions/requirementCommandList",
+          "description": "Optional executable basenames, not paths. Missing entries print one warning and the recipe continues."
+        },
+        "go_commands": {
+          "$ref": "#/definitions/requirementPackageMap",
+          "description": "Required Go-installable tools keyed by executable name. Missing entries fail with go install guidance."
+        },
+        "node_commands": {
+          "$ref": "#/definitions/requirementPackageMap",
+          "description": "Required Node-installable CLI tools keyed by executable name. Missing entries fail with package-manager-specific CLI install guidance."
+        }
+      },
+      "x-taplo": {
+        "initKeys": ["commands", "optional_commands", "go_commands", "node_commands"]
+      }
+    },
+    "requirementCommandList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^\\S(?:[^/\\\\]*\\S)?$",
+        "not": {
+          "pattern": "[/\\\\]"
+        }
+      },
+      "uniqueItems": true
+    },
+    "requirementPackageMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!run_id$)(?!.*[/\\\\])\\S(?:.*\\S)?$": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\S(?:.*\\S)?$"
+        }
+      }
+    },
+    "arguments": {
+      "type": "object",
+      "description": "Typed recipe arguments available as placeholders in commands. Positional values and known key=value values are consumed by typed arguments and excluded from the {@} leftover-args placeholder.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!run_id$)[^=()\\[\\], \\t\\r\\n]+$": {
+          "$ref": "#/definitions/argument"
+        }
+      }
+    },
+    "recipePresets": {
+      "type": "object",
+      "description": "Recipe-local presets selected with preset=<name>. A preset sets typed argument defaults before explicit CLI arguments are applied.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!run_id$)[A-Za-z_][A-Za-z0-9_]*$": {
+          "$ref": "#/definitions/recipePreset"
+        }
+      }
+    },
+    "recipePreset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "$ref": "#/definitions/presetArguments"
+        }
+      },
+      "x-taplo": {
+        "initKeys": ["arguments"]
+      }
+    },
+    "presetArguments": {
+      "type": "object",
+      "description": "Argument defaults applied by this recipe preset. Keys must name arguments declared under the recipe's arguments table.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!run_id$)[^=()\\[\\], \\t\\r\\n]+$": {
+          "$ref": "#/definitions/scalar"
+        }
+      }
+    },
+    "argument": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "help": {
+          "type": "string",
+          "description": "Short help text shown by shadowtree help <recipe> and shell completion."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["string", "int", "float", "bool", "path", "rel_path", "duration", "duration:seconds"],
+          "description": "Argument type. Defaults to string.",
+          "default": "string",
+          "x-taplo": {
+            "docs": {
+              "enumValues": [
+                "Arbitrary text.",
+                "Base-10 integer parsed by Go strconv.ParseInt.",
+                "Floating-point number parsed by Go strconv.ParseFloat.",
+                "Boolean parsed by Go strconv.ParseBool, such as true or false.",
+                "Path string with absolute, relative, and ~/ fish completion.",
+                "Relative path string with relative fish completion.",
+                "Duration string parsed by Go time.ParseDuration and expanded as the original text.",
+                "Exact whole-second duration parsed by Go time.ParseDuration and expanded as base-10 integer seconds."
+              ]
+            }
+          }
+        },
+        "path_kind": {
+          "type": "string",
+          "enum": ["any", "file", "dir", "executable"],
+          "description": "Completion filter for path and rel_path arguments. Defaults to any.",
+          "default": "any"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Optional 1-based positional index for positional CLI argument parsing."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Whether the user must supply this argument.",
+          "default": false
+        },
+        "default": {
+          "$ref": "#/definitions/scalar",
+          "description": "Default value. Shadowtree converts the TOML scalar to a string and then validates it against type."
+        },
+        "min": {
+          "$ref": "#/definitions/scalar",
+          "description": "Optional inclusive lower bound for int, float, duration, and duration:seconds arguments. Duration bounds use Go time.ParseDuration strings."
+        },
+        "max": {
+          "$ref": "#/definitions/scalar",
+          "description": "Optional inclusive upper bound for int, float, duration, and duration:seconds arguments. Duration bounds use Go time.ParseDuration strings."
+        },
+        "values": {
+          "$ref": "#/definitions/command",
+          "description": "Command that prints completion candidates, one per line. Each line may contain value<TAB>help. Supports argument-values builtins such as @enum, @enum_set, @lines, @glob, @go-modules, @go-packages, @go-main-packages, @recipes, and @vars. @enum entries may use value=help text when help contains whitespace; quote the help side, for example @enum all='all modules'."
+        }
+      },
+      "x-taplo": {
+        "initKeys": ["help", "type", "default"]
+      }
+    },
+    "command": {
+      "$ref": "#/definitions/shellScript",
+      "description": "Command string run through the configured shell after placeholder expansion. A string that is exactly @recipe or @path:recipe invokes another recipe. In sh/bash, a literal command-position @recipe inside a script also invokes that recipe. Unquoted {name} is raw text; quoted {name} is escaped for that quote context. Quote free string/path placeholders normally, for example foo \"{bar}\". Use {name:shell} only when embedding in an unquoted shell word, such as -xxx{name:shell}; use {name:dq} inside double quotes, and {name:raw} for intentional raw text. Use {@} in cmd as a whole shell word to splice leftover CLI args. In cmd commands, use {status:pre}; in post commands, use {status:pre} and {status:cmd} to inspect prior stage status."
+    },
+    "stageCommands": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/stageCommand"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/stageCommand"
+          }
+        }
+      ]
+    },
+    "stageCommand": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/command"
+        },
+        {
+          "type": "object",
+          "description": "Stage command with optional execution controls.",
+          "additionalProperties": false,
+          "required": ["cmd"],
+          "properties": {
+            "cmd": {
+              "$ref": "#/definitions/command",
+              "description": "Stage command to run."
+            },
+            "timeout": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Maximum runtime for this stage command as a Go duration, such as 30s, 2m, or 1m30s."
+            }
+          },
+          "x-taplo": {
+            "initKeys": ["cmd", "timeout"]
+          }
+        }
+      ]
+    },
+    "shell": {
+      "type": "string",
+      "enum": ["sh", "bash"],
+      "description": "Shell used for script commands. Defaults to sh.",
+      "default": "sh",
+      "x-taplo": {
+        "docs": {
+          "enumValues": ["POSIX shell.", "Bash."]
+        }
+      }
+    },
+    "shellScript": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Shell script. Shadowtree runs this as <shell> -c <script> and passes shadowtree as $0, unless the whole string is exactly @recipe or @path:recipe. In sh/bash scripts, a literal command-position @recipe invokes that recipe directly; assignments such as FOO=\"@recipe\" and expanded variables do not. Quote free string/path placeholders normally, for example foo \"{bar}\". Placeholder modes: {name:shell} for embedded unquoted shell words, {name:dq} inside double quotes, {name:raw} for explicit raw text. In cmd commands, {status:pre} expands to pre status; in post commands, {status:pre} and {status:cmd} expand to prior stage status."
+    },
+    "syncOut": {
+      "type": "array",
+      "description": "Paths mirrored back to the host checkout after a successful sandboxed run. Missing paths are mirrored as deletions. \".\" selects the whole workspace, like --sync-out-all. Only changed files are written.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "syncOutExclude": {
+      "type": "array",
+      "description": "Paths a sandboxed run may change but never syncs back, under sync_out, --sync-out, or --sync-out-all. Host copies of these paths are left untouched.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "logStages": {
+      "type": "array",
+      "description": "Recipe stages written to log. Defaults to pre, cmd, and post when omitted. The cmd stage includes every for_each main command item. Logged commands are preceded by compact boundary lines.",
+      "items": {
+        "type": "string",
+        "enum": ["pre", "cmd", "post"]
+      },
+      "minItems": 1,
+      "default": ["pre", "cmd", "post"],
+      "x-taplo": {
+        "docs": {
+          "enumValues": [
+            "Pre commands.",
+            "Main command, including each for_each item.",
+            "Post commands."
+          ]
+        }
+      }
+    },
+    "scalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        }
+      ]
+    }
+  }
+}

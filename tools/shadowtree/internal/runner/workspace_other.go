@@ -1,0 +1,44 @@
+//go:build !linux
+
+package runner
+
+import (
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+
+	"github.com/yusing/shadowtree/internal/recipe"
+)
+
+func createOverlayWorkspace(context.Context, string, string, string) (*sandboxWorkspace, error) {
+	return nil, errOverlayUnsupported
+}
+
+func (sandbox *sandboxWorkspace) runNamespaceCommand(context.Context, []string, string, []string, io.Reader, io.Writer, io.Writer) error {
+	return errors.New("overlay namespace requires linux")
+}
+
+func (sandbox *sandboxWorkspace) runNamespaceScriptCommand(context.Context, []string, string, recipe.Command, io.Reader, io.Writer, io.Writer, Options, []string) error {
+	return errors.New("overlay namespace requires linux")
+}
+
+func (sandbox *sandboxWorkspace) runNamespaceValueBuiltinCommand(context.Context, []string, string, recipe.Command, io.Writer, Options) ([]recipe.ValueCandidate, error) {
+	return nil, errors.New("overlay namespace requires linux")
+}
+
+func (sandbox *sandboxWorkspace) runNamespaceExecutionTargets(context.Context, []string, string, recipe.TargetSource, []string, io.Writer) ([]recipe.ExecutionTarget, error) {
+	return nil, errors.New("overlay namespace requires linux")
+}
+
+func OverlayHelperMain(context.Context, []string) int {
+	return 125
+}
+
+func isOverlayWhiteout(string, fs.FileInfo) bool {
+	return false
+}
+
+func isOverlayOpaqueDir(string) bool {
+	return false
+}
