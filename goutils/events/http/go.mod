@@ -1,0 +1,12 @@
+module github.com/yusing/goutils/events/http
+
+go 1.27
+
+replace github.com/yusing/goutils => ../..
+
+require (
+	github.com/yusing/goutils v0.9.4
+	golang.org/x/sync v0.24.0
+)
+
+require golang.org/x/text v0.43.0 // indirect

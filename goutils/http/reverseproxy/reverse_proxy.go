@@ -1,0 +1,724 @@
+// Copyright 2011 The Go Authors.
+// Modified from the Go project under the a BSD-style License (https://cs.opensource.google/go/go/+/refs/tags/go1.23.1:src/net/http/httputil/reverseproxy.go)
+// https://cs.opensource.google/go/go/+/master:LICENSE
+
+package reverseproxy
+
+// This is a small mod on net/http/httputil/reverseproxy.go
+// that boosts performance in some cases
+// and compatible to other modules of this project
+// Copyright (c) 2024 yusing
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptrace"
+	"net/textproto"
+	"net/url"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
+	httputils "github.com/yusing/goutils/http"
+	"github.com/yusing/goutils/http/accesslog"
+	"github.com/yusing/goutils/http/httpheaders"
+	ioutils "github.com/yusing/goutils/io"
+	"golang.org/x/net/http/httpguts"
+	"golang.org/x/net/http2"
+)
+
+// ProxyRequest holds inbound and outbound requests for caller-defined rewriting.
+// ReverseProxy itself does not provide a Rewrite hook.
+type ProxyRequest struct {
+	In  *http.Request
+	Out *http.Request
+}
+
+// ReverseProxy is an HTTP Handler that takes an incoming request and
+// sends it to another server, proxying the response back to the
+// client.
+//
+// 1xx responses are forwarded to the client if the underlying
+// transport supports ClientTrace.Got1xxResponse.
+type ReverseProxy struct {
+	zerolog.Logger
+
+	// The transport used to perform proxy requests.
+	Transport http.RoundTripper
+
+	// ModifyResponse is an optional function that modifies the
+	// Response from the backend. It is called if the backend
+	// returns a response at all, with any HTTP status code.
+	// Unreachable backends and ModifyResponse errors are handled internally;
+	// the proxy logs the error and writes its error response.
+	ModifyResponse func(*http.Response) error
+	AccessLogger   accesslog.AccessLogger
+
+	HandlerFunc http.HandlerFunc
+
+	OnSchemeMisMatch func(currentScheme string) (retryScheme string, retry bool)
+
+	TargetName string
+	TargetURL  *url.URL
+
+	useH2C bool
+}
+
+func singleJoiningSlash(a, b string) string {
+	aslash := strings.HasSuffix(a, "/")
+	bslash := strings.HasPrefix(b, "/")
+	switch {
+	case aslash && bslash:
+		return a + b[1:]
+	case !aslash && !bslash:
+		return a + "/" + b
+	}
+	return a + b
+}
+
+func joinURLPath(a, b *url.URL) (path, rawpath string) {
+	if a.RawPath == "" && b.RawPath == "" {
+		return singleJoiningSlash(a.Path, b.Path), ""
+	}
+	// Same as singleJoiningSlash, but uses EscapedPath to determine
+	// whether a slash should be added
+	apath := a.EscapedPath()
+	bpath := b.EscapedPath()
+
+	aslash := strings.HasSuffix(apath, "/")
+	bslash := strings.HasPrefix(bpath, "/")
+
+	switch {
+	case aslash && bslash:
+		return a.Path + b.Path[1:], apath + bpath[1:]
+	case !aslash && !bslash:
+		return a.Path + "/" + b.Path, apath + "/" + bpath
+	}
+	return a.Path + b.Path, apath + bpath
+}
+
+// NewReverseProxy returns a new [ReverseProxy] that routes
+// URLs to the scheme, host, and base path provided in target. If the
+// target's path is "/base" and the incoming request was for "/dir",
+// the target request will be for /base/dir.
+func NewReverseProxy(name string, target *url.URL, transport http.RoundTripper) *ReverseProxy {
+	if transport == nil {
+		panic("nil transport")
+	}
+
+	rp := &ReverseProxy{
+		Logger:     log.With().Str("name", name).Logger(),
+		Transport:  transport,
+		TargetName: name,
+		TargetURL:  target,
+	}
+
+	if target != nil && target.Scheme == "h2c" {
+		rp.useH2C = true
+		rp.Transport = newH2CRoundTripper(transport)
+	}
+
+	rp.HandlerFunc = rp.handler
+	return rp
+}
+
+func (p *ReverseProxy) rewriteRequestURL(req *http.Request, scheme string) {
+	targetQuery := p.TargetURL.RawQuery
+	if scheme == "h2c" {
+		req.URL.Scheme = "http"
+	} else {
+		req.URL.Scheme = scheme
+	}
+	req.URL.Host = p.TargetURL.Host
+	req.URL.Path, req.URL.RawPath = joinURLPath(p.TargetURL, req.URL)
+	if targetQuery == "" || req.URL.RawQuery == "" {
+		req.URL.RawQuery = targetQuery + req.URL.RawQuery
+	} else {
+		req.URL.RawQuery = targetQuery + "&" + req.URL.RawQuery
+	}
+}
+
+type h2cRoundTripper struct {
+	h1  http.RoundTripper
+	h2c *http2.Transport
+}
+
+type closeIdleConnectionsRoundTripper interface {
+	CloseIdleConnections()
+}
+
+func newH2CRoundTripper(base http.RoundTripper) http.RoundTripper {
+	dialCtx := defaultH2CDialer.DialContext
+	disableCompression := false
+	if tr, ok := base.(*http.Transport); ok {
+		if tr.DialContext != nil {
+			dialCtx = tr.DialContext
+		}
+		disableCompression = tr.DisableCompression
+	}
+	return &h2cRoundTripper{
+		h1: base,
+		h2c: &http2.Transport{
+			AllowHTTP:          true,
+			DisableCompression: disableCompression,
+			DialTLSContext: func(ctx context.Context, network, addr string, _ *tls.Config) (net.Conn, error) {
+				return dialCtx(ctx, network, addr)
+			},
+		},
+	}
+}
+
+var defaultH2CDialer = net.Dialer{}
+
+func (rt *h2cRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req == nil || req.URL == nil {
+		return rt.h1.RoundTrip(req)
+	}
+	// HTTP/1 upgrades (including WebSocket) cannot be sent over HTTP/2.
+	if httpguts.HeaderValuesContainsToken(req.Header["Connection"], "Upgrade") &&
+		!strings.EqualFold(req.Header.Get("Upgrade"), "h2c") {
+		if req.URL.Scheme == "h2c" {
+			req = req.Clone(req.Context())
+			req.URL.Scheme = "http"
+		}
+		return rt.h1.RoundTrip(req)
+	}
+	switch req.URL.Scheme {
+	case "h2c":
+		return rt.h2c.RoundTrip(prepareH2CRequest(req))
+	case "http":
+		return rt.h2c.RoundTrip(prepareH2CRequest(req))
+	default:
+		return rt.h1.RoundTrip(req)
+	}
+}
+
+func (rt *h2cRoundTripper) CloseIdleConnections() {
+	rt.h2c.CloseIdleConnections()
+	if h1, ok := rt.h1.(closeIdleConnectionsRoundTripper); ok {
+		h1.CloseIdleConnections()
+	}
+}
+
+func cloneURL(u *url.URL) *url.URL {
+	if u == nil {
+		return nil
+	}
+	clone := *u
+	return &clone
+}
+
+func prepareH2CRequest(req *http.Request) *http.Request {
+	rewriteScheme := req.URL.Scheme == "h2c"
+	removeUpgradeHeaders := hasH2CUpgradeHeaders(req.Header)
+	if !rewriteScheme && !removeUpgradeHeaders {
+		return req
+	}
+
+	h2cReq := new(http.Request)
+	*h2cReq = *req
+
+	if rewriteScheme {
+		h2cReq.URL = cloneURL(req.URL)
+		h2cReq.URL.Scheme = "http"
+	}
+
+	if removeUpgradeHeaders {
+		h2cReq.Header = req.Header.Clone()
+		httpheaders.RemoveHopByHopHeaders(h2cReq.Header)
+		if httpguts.HeaderValuesContainsToken(req.Header["Te"], "trailers") {
+			h2cReq.Header.Set("Te", "trailers")
+		}
+	}
+	return h2cReq
+}
+
+func hasH2CUpgradeHeaders(header http.Header) bool {
+	return strings.EqualFold(httpheaders.UpgradeType(header), "h2c") || header.Get("HTTP2-Settings") != ""
+}
+
+func copyHeader(dst, src http.Header) {
+	for k, vv := range src {
+		for _, v := range vv {
+			dst.Add(k, v)
+		}
+	}
+}
+
+func (p *ReverseProxy) errorHandler(rw http.ResponseWriter, r *http.Request, err error, writeHeader bool) {
+	reqURL := r.Host + r.URL.Path
+	if errors.Is(err, http.ErrHijacked) {
+		log.Trace().Err(err).Str("url", reqURL).Msg("http proxy error")
+		return
+	}
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, io.EOF):
+		log.Trace().Err(err).Str("url", reqURL).Msg("http proxy error")
+	case errors.Is(err, context.DeadlineExceeded):
+		log.Debug().Err(err).Str("url", reqURL).Msg("http proxy error")
+	default:
+		if _, ok := errors.AsType[tls.RecordHeaderError](err); ok {
+			log.Error().
+				Str("url", reqURL).
+				Msg("upstream scheme was likely misconfigured as https; try using http")
+			log.Err(err).Msg("underlying error")
+		} else if httputils.IsUnexpectedError(err) {
+			log.Err(err).Str("url", reqURL).Msg("http proxy error")
+		}
+	}
+
+	if writeHeader {
+		rw.WriteHeader(http.StatusInternalServerError)
+	}
+	if p.AccessLogger != nil {
+		p.AccessLogger.LogError(r, err)
+	}
+}
+
+// modifyResponse conditionally runs the optional ModifyResponse hook
+// and reports whether the request should proceed.
+func (p *ReverseProxy) modifyResponse(rw http.ResponseWriter, res *http.Response, origReq, req *http.Request) bool {
+	if p.ModifyResponse == nil {
+		return true
+	}
+	res.Request = origReq
+	err := p.ModifyResponse(res)
+	res.Request = req
+	if err != nil {
+		res.Body.Close()
+		p.errorHandler(rw, req, err, true)
+		return false
+	}
+	return true
+}
+
+func (p *ReverseProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
+	p.HandlerFunc(rw, req)
+}
+
+func (p *ReverseProxy) handler(rw http.ResponseWriter, req *http.Request) {
+	transport := p.Transport
+
+	ctx := req.Context()
+	if ctx.Done() != nil {
+		// CloseNotifier predates context.Context, and has been
+		// entirely superseded by it. If the request contains
+		// a Context that carries a cancellation signal, don't
+		// bother spinning up a goroutine to watch the CloseNotify
+		// channel (if any).
+		//
+		// If the request Context has a nil Done channel (which
+		// means it is either context.Background, or a custom
+		// Context implementation with no cancellation signal),
+		// then consult the CloseNotifier if available.
+	} else if cn, ok := rw.(http.CloseNotifier); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		notifyChan := cn.CloseNotify()
+		go func() {
+			select {
+			case <-notifyChan:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+	}
+
+	outreq := req.WithContext(ctx)
+	outreq.RequestURI = ""
+	if req.URL != nil {
+		u := *req.URL
+		outreq.URL = &u
+	}
+	outreq.Header = req.Header.Clone()
+	if len(req.Trailer) > 0 {
+		outreq.Trailer = req.Trailer.Clone()
+	} else {
+		outreq.Trailer = nil
+	}
+	if req.ContentLength == 0 {
+		outreq.Body = nil // Issue 16036: nil Body for http.Transport retries
+	}
+	if outreq.Body != nil {
+		// Wrap the body in a reader where Close does nothing. This is done
+		// because p.Transport.RoundTrip would close the reverse proxy's
+		// outbound request body if it fails to connect to upstream. If we do
+		// not wrap the body, when we close the reverse proxy's outbound
+		// request, it will also close the reverse proxy's inbound request body
+		// (i.e. the client's outbound request body). This is because
+		// http.(*Request).Clone creates a shallow copy of the body. This can
+		// cause an infinite hang in cases where the body is not yet received
+		// from the client (e.g. 100-continue requests): Close, which
+		// internally tries to consume the body content, would be called too
+		// early and would hang.
+		outreq.Body = &noopCloseReader{readCloser: outreq.Body}
+		// Reading from the request body after returning from a handler is not
+		// allowed, and the RoundTrip goroutine that reads the Body can outlive
+		// this handler. This can lead to a crash if the handler panics (see
+		// Issue 46866). Although calling Close doesn't guarantee there isn't
+		// any Read in flight after the handle returns, in practice it's safe to
+		// read after closing it.
+		defer func() { _ = outreq.Body.Close() }()
+	}
+	if outreq.Header == nil {
+		outreq.Header = make(http.Header) // Issue 33142: historical behavior was to always allocate
+	}
+
+	outreq.Close = false
+
+	reqUpType := httpheaders.UpgradeType(outreq.Header)
+	if !IsPrint(reqUpType) {
+		p.errorHandler(rw, req, fmt.Errorf("client tried to switch to invalid protocol %q", reqUpType), true)
+		return
+	}
+
+	outreq.Header.Del("Forwarded")
+	httpheaders.RemoveHopByHopHeaders(outreq.Header)
+
+	// Issue 21096: tell backend applications that care about trailer support
+	// that we support trailers. (We do, but we don't go out of our way to
+	// advertise that unless the incoming client request thought it was worth
+	// mentioning.) Note that we look at req.Header, not outreq.Header, since
+	// the latter has passed through removeHopByHopHeaders.
+	if httpguts.HeaderValuesContainsToken(req.Header["Te"], "trailers") {
+		outreq.Header.Set("Te", "trailers")
+	}
+
+	// After stripping all the hop-by-hop connection headers above, add back any
+	// necessary for protocol upgrades, such as for websockets.
+	if reqUpType != "" && !(p.useH2C && strings.EqualFold(reqUpType, "h2c")) {
+		outreq.Header.Set("Connection", "Upgrade")
+		outreq.Header.Set("Upgrade", reqUpType)
+
+		if strings.EqualFold(reqUpType, "websocket") {
+			cleanWebsocketHeaders(outreq)
+		}
+	}
+
+	// If we aren't the first proxy retain prior
+	// X-Forwarded-For information as a comma+space
+	// separated list and fold multiple headers into one.
+	prior, ok := outreq.Header[httpheaders.HeaderXForwardedFor]
+	omit := ok && prior == nil // Issue 38079: nil now means don't populate the header
+
+	if !omit {
+		xff, _, err := net.SplitHostPort(req.RemoteAddr)
+		if err != nil {
+			xff = req.RemoteAddr
+		}
+		if previous := strings.Join(prior, ", "); previous != "" {
+			if xff != "" {
+				xff = previous + ", " + xff
+			} else {
+				xff = previous
+			}
+		}
+		// In-process requests have no client address. Do not invent an empty
+		// forwarded hop, including when middleware sets an empty value.
+		if xff == "" {
+			outreq.Header.Del(httpheaders.HeaderXForwardedFor)
+		} else {
+			outreq.Header.Set(httpheaders.HeaderXForwardedFor, xff)
+		}
+
+	}
+
+	var reqScheme string
+	if req.TLS != nil || req.Header.Get("X-Forwarded-Proto") == "https" {
+		reqScheme = "https"
+	} else {
+		reqScheme = "http"
+	}
+
+	outreq.Header.Set(httpheaders.HeaderXForwardedMethod, req.Method)
+	outreq.Header.Set(httpheaders.HeaderXForwardedProto, reqScheme)
+	outreq.Header.Set(httpheaders.HeaderXForwardedHost, req.Host)
+	outreq.Header.Set(httpheaders.HeaderXForwardedURI, req.RequestURI)
+
+	if _, ok := outreq.Header["User-Agent"]; !ok {
+		// If the outbound request doesn't have a User-Agent header set,
+		// don't send the default Go HTTP client User-Agent.
+		outreq.Header.Set("User-Agent", "")
+	}
+
+	if outreq.Body != nil {
+		// gRPC and h2c streams can read the request body while response headers
+		// and DATA frames flow back from the backend. HTTP/2 already permits
+		// this, while HTTP/1 needs an explicit opt-in to avoid net/http draining
+		// the request body before response writes.
+		_ = http.NewResponseController(rw).EnableFullDuplex()
+	}
+
+	var (
+		roundTripMutex sync.Mutex
+		roundTripDone  bool
+	)
+	has1xxTrace := req.Header.Get("Expect") != ""
+	if has1xxTrace {
+		trace := &httptrace.ClientTrace{
+			Got1xxResponse: func(code int, header textproto.MIMEHeader) error {
+				roundTripMutex.Lock()
+				defer roundTripMutex.Unlock()
+				if roundTripDone {
+					// If RoundTrip has returned, don't try to further modify
+					// the ResponseWriter's header map.
+					return nil
+				}
+				h := rw.Header()
+				copyHeader(h, http.Header(header))
+				rw.WriteHeader(code)
+
+				// Clear headers, it's not automatically done by ResponseWriter.WriteHeader() for 1xx responses
+				clear(h)
+				return nil
+			},
+		}
+		outreq = outreq.WithContext(httptrace.WithClientTrace(outreq.Context(), trace)) //nolint:contextcheck
+	}
+
+	targetScheme := p.TargetURL.Scheme
+	retriedScheme := false
+	var origURL url.URL
+	haveOrigURL := p.OnSchemeMisMatch != nil && outreq.URL != nil
+	if haveOrigURL {
+		origURL = *outreq.URL
+	}
+
+retry:
+	p.rewriteRequestURL(outreq, targetScheme)
+	res, err := transport.RoundTrip(outreq)
+
+	roundTripMutex.Lock()
+	roundTripDone = true
+	roundTripMutex.Unlock()
+	if err != nil {
+		if p.OnSchemeMisMatch != nil && !retriedScheme {
+			var tlsErr tls.RecordHeaderError
+			if errors.Is(err, http.ErrSchemeMismatch) || errors.As(err, &tlsErr) {
+				retryScheme, retry := p.OnSchemeMisMatch(targetScheme)
+				if retry {
+					if outreq.Body != nil {
+						if outreq.GetBody == nil {
+							goto noRetry
+						}
+						body, getBodyErr := outreq.GetBody()
+						if getBodyErr != nil {
+							goto noRetry
+						}
+						outreq.Body = &noopCloseReader{readCloser: body}
+					}
+					retriedScheme = true
+					targetScheme = retryScheme
+					if haveOrigURL {
+						u := origURL
+						outreq.URL = &u
+					}
+					if has1xxTrace {
+						roundTripMutex.Lock()
+						roundTripDone = false
+						roundTripMutex.Unlock()
+					}
+					goto retry
+				}
+			}
+		}
+	noRetry:
+		p.errorHandler(rw, outreq, err, false)
+		res = newOriginUnreachableResponse(req)
+	}
+
+	if p.AccessLogger != nil {
+		defer func() {
+			p.AccessLogger.LogRequest(req, res)
+		}()
+	}
+
+	httpheaders.RemoveServiceHeaders(res.Header)
+
+	// Deal with 101 Switching Protocols responses: (WebSocket, h2c, etc)
+	if res.StatusCode == http.StatusSwitchingProtocols {
+		if !p.modifyResponse(rw, res, req, outreq) {
+			return
+		}
+		p.handleUpgradeResponse(rw, outreq, res)
+		return
+	}
+
+	httpheaders.RemoveHopByHopHeaders(res.Header)
+
+	if !p.modifyResponse(rw, res, req, outreq) {
+		return
+	}
+
+	copyHeader(rw.Header(), res.Header)
+
+	// The "Trailer" header isn't included in the Transport's response,
+	// at least for *http.Transport. Build it up from Trailer.
+	announcedTrailers := len(res.Trailer)
+	if announcedTrailers > 0 {
+		trailerKeys := make([]string, 0, len(res.Trailer))
+		for k := range res.Trailer {
+			trailerKeys = append(trailerKeys, k)
+		}
+		rw.Header().Add("Trailer", strings.Join(trailerKeys, ", "))
+	}
+
+	rw.WriteHeader(res.StatusCode)
+	if err := flushResponseHeadersForStreaming(rw, res.StatusCode); err != nil {
+		p.errorHandler(rw, req, err, false)
+		return
+	}
+
+	err = ioutils.CopyCloseWithContext(ctx, rw, res.Body, int(res.ContentLength)) // close now, instead of defer, to populate res.Trailer
+	if err != nil {
+		if !errors.Is(err, context.Canceled) {
+			p.errorHandler(rw, req, err, false)
+		}
+		return
+	}
+
+	if len(res.Trailer) > 0 {
+		// Force chunking if we saw a response trailer.
+		// This prevents net/http from calculating the length for short
+		// bodies and adding a Content-Length.
+		http.NewResponseController(rw).Flush()
+	}
+
+	if len(res.Trailer) == announcedTrailers {
+		copyHeader(rw.Header(), res.Trailer)
+		return
+	}
+
+	for k, vv := range res.Trailer {
+		k = http.TrailerPrefix + k
+		for _, v := range vv {
+			rw.Header().Add(k, v)
+		}
+	}
+}
+
+func flushResponseHeadersForStreaming(rw http.ResponseWriter, statusCode int) error {
+	if statusCode < http.StatusOK || !httpheaders.IsGrpcOrSSE(rw.Header()) {
+		return nil
+	}
+	if err := http.NewResponseController(rw).Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	return nil
+}
+
+// reference: https://github.com/traefik/traefik/blob/master/pkg/proxy/httputil/proxy.go
+// https://tools.ietf.org/html/rfc6455#page-20
+func cleanWebsocketHeaders(req *http.Request) {
+	req.Header["Sec-WebSocket-Key"] = req.Header["Sec-Websocket-Key"]
+	delete(req.Header, "Sec-Websocket-Key")
+
+	req.Header["Sec-WebSocket-Extensions"] = req.Header["Sec-Websocket-Extensions"]
+	delete(req.Header, "Sec-Websocket-Extensions")
+
+	req.Header["Sec-WebSocket-Accept"] = req.Header["Sec-Websocket-Accept"]
+	delete(req.Header, "Sec-Websocket-Accept")
+
+	req.Header["Sec-WebSocket-Protocol"] = req.Header["Sec-Websocket-Protocol"]
+	delete(req.Header, "Sec-Websocket-Protocol")
+
+	req.Header["Sec-WebSocket-Version"] = req.Header["Sec-Websocket-Version"]
+	delete(req.Header, "Sec-Websocket-Version")
+}
+
+func (p *ReverseProxy) handleUpgradeResponse(rw http.ResponseWriter, req *http.Request, res *http.Response) {
+	reqUpType := httpheaders.UpgradeType(req.Header)
+	resUpType := httpheaders.UpgradeType(res.Header)
+	if !IsPrint(resUpType) { // We know reqUpType is ASCII, it's checked by the caller.
+		p.errorHandler(rw, req, fmt.Errorf("backend tried to switch to invalid protocol %q", resUpType), true)
+		return
+	}
+	if !strings.EqualFold(reqUpType, resUpType) {
+		p.errorHandler(rw, req, fmt.Errorf("backend tried to switch protocol %q when %q was requested", resUpType, reqUpType), true)
+		return
+	}
+
+	backConn, ok := res.Body.(io.ReadWriteCloser)
+	if !ok {
+		p.errorHandler(rw, req, errors.New("internal error: 101 switching protocols response with non-writable body"), true)
+		return
+	}
+
+	rc := http.NewResponseController(rw)
+	conn, brw, hijackErr := rc.Hijack()
+	if errors.Is(hijackErr, http.ErrNotSupported) {
+		p.errorHandler(rw, req, fmt.Errorf("can't switch protocols using non-Hijacker ResponseWriter type %T", rw), true)
+		return
+	}
+
+	backConnCloseCh := make(chan bool)
+	go func() {
+		// Ensure that the cancellation of a request closes the backend.
+		// See issue https://golang.org/issue/35559.
+		select {
+		case <-req.Context().Done():
+		case <-backConnCloseCh:
+		}
+		backConn.Close()
+	}()
+	defer close(backConnCloseCh)
+
+	if hijackErr != nil {
+		p.errorHandler(rw, req, fmt.Errorf("hijack failed on protocol switch: %w", hijackErr), true)
+		return
+	}
+	defer conn.Close()
+
+	copyHeader(rw.Header(), res.Header)
+
+	res.Header = rw.Header()
+	res.Body = nil // so res.Write only writes the headers; we have res.Body in backConn above
+	if err := res.Write(brw); err != nil {
+		//nolint:errorlint
+		p.errorHandler(rw, req, fmt.Errorf("response write: %s", err), false)
+		return
+	}
+	if err := brw.Flush(); err != nil {
+		//nolint:errorlint
+		p.errorHandler(rw, req, fmt.Errorf("response flush: %s", err), false)
+		return
+	}
+
+	bdp := ioutils.NewBidirectionalPipe(req.Context(), conn, backConn)
+	//nolint:errcheck
+	bdp.Start()
+}
+
+func IsPrint(s string) bool {
+	for _, r := range s {
+		if r < ' ' || r > '~' {
+			return false
+		}
+	}
+	return true
+}
+
+type noopCloseReader struct {
+	readCloser io.ReadCloser
+	closed     atomic.Bool
+}
+
+func (ncr *noopCloseReader) Close() error {
+	ncr.closed.Store(true)
+	return nil
+}
+
+func (ncr *noopCloseReader) Read(p []byte) (int, error) {
+	if ncr.closed.Load() {
+		return 0, errors.New("ReverseProxy does an invalid Read on closed Body")
+	}
+	return ncr.readCloser.Read(p)
+}
