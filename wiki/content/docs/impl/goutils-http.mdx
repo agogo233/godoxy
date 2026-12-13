@@ -251,10 +251,11 @@ parse the same value twice: `GetQueries`, `UpdateQueries`, `GetCookies`,
   `http.StatusText` knows the code. `IsMethodValid(method)` accepts the nine
   standard methods.
 - `IsUnexpectedError(err)` is for deciding whether an error from a proxied or copied
-  body deserves a log line. It returns `false` for `nil`, expected HTTP/2 disconnect
-  errors (closed stream, client disconnected, closed response body, stream error
-  codes `STREAM_CLOSED` and `CANCEL`) and errors whose `ErrorCode` field is the
-  HTTP/3 `H3_NO_ERROR` or `H3_REQUEST_CANCELLED`; everything else is unexpected.
+  body deserves a log line. It returns `false` for `nil`, a closed connection
+  (`net.ErrClosed`), expected HTTP/2 disconnect errors (closed stream, client
+  disconnected, closed response body, stream error codes `STREAM_CLOSED` and
+  `CANCEL`) and errors whose `ErrorCode` field is the HTTP/3 `H3_NO_ERROR` or
+  `H3_REQUEST_CANCELLED`; everything else is unexpected.
 
 Run `go doc -all github.com/yusing/goutils/http` for the complete exported API.
 
