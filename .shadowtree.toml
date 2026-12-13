@@ -424,7 +424,7 @@ sandboxed = false
 cmd = '''
 set -e
 if [ ! -d "{docs_dir}/content/docs" ]; then
-	echo "Skipping update-wiki: {docs_dir} is not checked out (git submodule update --init wiki)"
+	echo "Skipping update-wiki: {docs_dir}/content/docs not present"
 	exit 0
 fi
 bun --bun scripts/update-wiki
@@ -440,7 +440,7 @@ sandboxed = false
 cmd = '''
 set -e
 if [ ! -d "{docs_dir}/content/docs" ]; then
-	echo "Skipping check-wiki: {docs_dir} is not checked out (git submodule update --init wiki)"
+	echo "Skipping check-wiki: {docs_dir}/content/docs not present"
 	exit 0
 fi
 bun --bun scripts/update-wiki --check

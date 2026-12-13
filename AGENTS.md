@@ -2,7 +2,7 @@
 
 ## Development
 
-This repository uses `shadowtree` (vendored as the `tools/shadowtree` submodule). Build it with `mkdir -p bin && go build -C tools/shadowtree -o "$PWD/bin/shadowtree" ./cmd/shadowtree`, then run it from the repo root, e.g. `./bin/shadowtree build`.
+This repository uses `shadowtree` (vendored at `tools/shadowtree`). Build it with `mkdir -p bin && go build -C tools/shadowtree -o "$PWD/bin/shadowtree" ./cmd/shadowtree`, then run it from the repo root, e.g. `./bin/shadowtree build`.
 
 ## Repo Map
 
@@ -35,7 +35,15 @@ Root, `agent/`, `goutils/` = separate Go modules; run scoped tests from owning m
 
 ## Documentation
 
-Significant change -> refresh package `README.md` and `webui` types/schemas, then `shadowtree update-wiki` to sync `wiki/` (submodule `yusing/godoxy-wiki`, served versioned at docs.godoxy.dev). Skip for ephemeral tasks (debug, repro).
+Significant change -> refresh package `README.md` and `webui` types/schemas, then `shadowtree update-wiki` to sync `wiki/` (served versioned at docs.godoxy.dev; `wiki/.upstream-sha` records the upstream `yusing/godoxy-wiki` commit the content was imported from). Skip for ephemeral tasks (debug, repro).
+
+## Upstream Sync
+
+`webui/`, `goutils/`, `internal/gopsutil/`, `internal/go-oidc/`, `tools/shadowtree/` and `wiki/` are absorbed upstream trees (former submodules), tracked as plain content of this repo. After `git merge upstream/main`:
+
+1. Keep the absorbed layout: delete the `.gitmodules` upstream re-adds, and resolve any directory-vs-gitlink typechange conflicts on the six paths in favor of the tracked directories.
+2. Refresh the six directories at the upstream-pinned SHAs: `./scripts/import-upstream.sh` (reads gitlinks + URLs from `upstream/main`; rewrites `wiki/.upstream-sha`). To pin one directory to a specific commit: `./scripts/import-upstream.sh <path> <sha>`.
+3. `git add -A` and commit the merge.
 
 ## Go Patterns
 
