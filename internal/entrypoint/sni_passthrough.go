@@ -221,6 +221,13 @@ func (l *sniListener) addRoute(route routing.StreamRoute, proxy nettypes.ConnPro
 		if old == nil {
 			old = &sniRouteTable{byKey: map[string]*sniRouteEntry{}}
 		}
+		// Apply the same preference as the stream pool before routing
+		// live connections to a replacement.
+		if current := old.byKey[key]; current != nil {
+			if candidate, ok := route.(routePreference); ok && !candidate.PreferOver(current.route) {
+				return
+			}
+		}
 		next := &sniRouteTable{byKey: make(map[string]*sniRouteEntry, len(old.byKey)+1)}
 		maps.Copy(next.byKey, old.byKey)
 		next.byKey[key] = entry
@@ -235,7 +242,7 @@ func (l *sniListener) delRoute(route routing.StreamRoute) {
 	key := normalizeSNIName(route.Key())
 	for {
 		old := l.routes.Load()
-		if old == nil || old.byKey[key] == nil {
+		if old == nil || old.byKey[key] == nil || old.byKey[key].route != route {
 			return
 		}
 		next := &sniRouteTable{byKey: make(map[string]*sniRouteEntry, len(old.byKey)-1)}

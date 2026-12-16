@@ -48,6 +48,27 @@ func (m *forwardAuthMiddleware) setup() {
 	}
 }
 
+func foldHeaderName(key string) string {
+	return strings.ToLower(strings.ReplaceAll(key, "_", "-"))
+}
+
+// Only the auth response can supply identity, even when authentication is bypassed.
+func (m *forwardAuthMiddleware) stripClientIdentity(h http.Header) {
+	for key := range h {
+		name := foldHeaderName(key)
+		if strings.HasPrefix(name, "remote-") {
+			delete(h, key)
+			continue
+		}
+		for _, identity := range m.AuthResponseHeaders {
+			if name == foldHeaderName(identity) {
+				delete(h, key)
+				break
+			}
+		}
+	}
+}
+
 // before implements RequestModifier.
 func (m *forwardAuthMiddleware) before(w http.ResponseWriter, r *http.Request) (proceed bool) {
 	route, ok := routing.EntrypointFromCtx(r.Context()).HTTPRoutes().Get(m.Route)
@@ -76,15 +97,27 @@ func (m *forwardAuthMiddleware) before(w http.ResponseWriter, r *http.Request) (
 	}
 
 	proto := "http"
-	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+	if r.TLS != nil {
 		proto = "https"
 	}
 
+	m.stripClientIdentity(r.Header)
 	req.Header = r.Header.Clone()
-	req.Header.Set("X-Forwarded-For", xff)
-	req.Header.Set("X-Forwarded-Proto", proto)
-	req.Header.Set("X-Forwarded-Host", r.Host)
-	req.Header.Set("X-Forwarded-Uri", r.URL.RequestURI())
+	httpheaders.RemoveHopByHopHeaders(req.Header)
+	// Forward credentials, but derive proxy metadata from the request itself.
+	for key := range req.Header {
+		name := foldHeaderName(key)
+		if name == "forwarded" || name == "x-auth-request-redirect" || name == "x-real-ip" ||
+			strings.HasPrefix(name, "x-original-") || strings.HasPrefix(name, "x-forwarded-") {
+			delete(req.Header, key)
+		}
+	}
+	req.Header.Set(httpheaders.HeaderXForwardedFor, xff)
+	req.Header.Set(httpheaders.HeaderXRealIP, xff)
+	req.Header.Set(httpheaders.HeaderXForwardedProto, proto)
+	req.Header.Set(httpheaders.HeaderXForwardedHost, r.Host)
+	req.Header.Set(httpheaders.HeaderXForwardedURI, r.URL.RequestURI())
+	req.Header.Set(httpheaders.HeaderXForwardedMethod, r.Method)
 
 	resp, err := m.httpClient.Do(req)
 	if err != nil {
@@ -142,12 +175,7 @@ func (m *forwardAuthMiddleware) before(w http.ResponseWriter, r *http.Request) (
 		return false
 	}
 
-	// Remove client-provided identity before copying the auth server's authoritative values.
-	for _, h := range forwardAuthDefaultIdentityHeaders {
-		r.Header.Del(h)
-	}
 	for _, h := range m.AuthResponseHeaders {
-		r.Header.Del(h)
 		if v := resp.Header.Get(h); v != "" {
 			r.Header.Set(h, v)
 		}

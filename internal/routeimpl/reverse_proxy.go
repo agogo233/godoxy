@@ -2,6 +2,7 @@ package routeimpl
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 
@@ -241,7 +242,10 @@ func (r *ReverseProxyRoute) addToLoadBalancer(parent task.Parent, ep routing.Ent
 	l, ok := ep.HTTPRoutes().Get(cfg.Link)
 	var linked *ReverseProxyRoute
 	if ok {
-		linked = l.(*ReverseProxyRoute) // it must be a reverse proxy route
+		linked, ok = l.(*ReverseProxyRoute)
+		if !ok || !linked.isSyntheticLoadBalancerRoute() {
+			return fmt.Errorf("load balancer link %q is already used by another route", cfg.Link)
+		}
 		lb = linked.loadBalancer
 		lb.UpdateConfigIfNeeded(cfg)
 		if linked.Homepage == nil || linked.Homepage.Name == "" {
@@ -269,7 +273,11 @@ func (r *ReverseProxyRoute) addToLoadBalancer(parent task.Parent, ep routing.Ent
 	}
 	r.loadBalancer = lb
 
-	server := loadbalancer.NewServer(r.Task().Name(), r.ProxyURL, r.LoadBalance.Weight, r.handler, r.HealthMon)
+	var agentAddr string
+	if a := r.GetAgent(); a != nil {
+		agentAddr = a.Addr
+	}
+	server := loadbalancer.NewServer(r.Task().Name(), agentAddr, r.ProxyURL, cfg.Weight, r.handler, r.HealthMon)
 	lb.AddServer(server)
 	r.Task().OnCancel("lb_remove_server", func() {
 		lb.RemoveServer(server)
