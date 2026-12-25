@@ -156,8 +156,8 @@ func (cm *Manager) Context() context.Context {
 	return cm.ctx
 }
 
-// Periodic writes data to the connection periodically, with deduplication.
-// If the connection is closed, the error is returned.
+// PeriodicWrite sends periodic snapshots with deduplication.
+// It returns nil on clean shutdown or the first recorded error.
 // If the write timeout is reached, ErrWriteTimeout is returned.
 func (cm *Manager) PeriodicWrite(interval time.Duration, getData func() (any, error), deduplicate ...DeduplicateFunc) error {
 	var lastData any
@@ -180,6 +180,9 @@ func (cm *Manager) PeriodicWrite(interval time.Duration, getData func() (any, er
 		lastData = data
 
 		if err := cm.WriteJSON(data, interval); err != nil {
+			if errors.Is(err, net.ErrClosed) && cm.ctx.Err() != nil {
+				return
+			}
 			cm.setErrIfNil(err)
 			cm.Close()
 		}
@@ -233,6 +236,9 @@ func (cm *Manager) WriteData(typ int, data []byte, timeout time.Duration) error 
 	default:
 		cm.writeLock.Lock()
 		defer cm.writeLock.Unlock()
+		if cm.ctx.Err() != nil {
+			return cm.closedError()
+		}
 
 		if err := cm.conn.SetWriteDeadline(time.Now().Add(timeout)); err != nil {
 			return err
@@ -326,9 +332,9 @@ func (cm *Manager) pingCheckRoutine() {
 		case <-cm.ctx.Done():
 			return
 		case <-cm.pingCheckTicker.C:
-			if time.Since(cm.lastPingTime.Load()) > 5*time.Second {
+			if time.Since(cm.lastPingTime.Load()) > 15*time.Second {
 				if envDebug {
-					cm.setErrIfNil(errors.New("no ping received in 5 seconds, closing connection"))
+					cm.setErrIfNil(errors.New("no ping received in 15 seconds, closing connection"))
 				}
 				cm.Close()
 				return
@@ -355,6 +361,9 @@ func (cm *Manager) readRoutine() {
 			if typ == websocket.TextMessage && string(data) == "ping" {
 				cm.lastPingTime.Store(time.Now())
 				if err := cm.WriteData(websocket.TextMessage, []byte("pong"), cm.pongWriteTimeout); err != nil {
+					if errors.Is(err, net.ErrClosed) && cm.ctx.Err() != nil {
+						return
+					}
 					cm.setErrIfNil(fmt.Errorf("failed to write pong message: %w", err))
 					cm.Close()
 					return

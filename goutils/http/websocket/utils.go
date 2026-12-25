@@ -1,8 +1,6 @@
 package websocket
 
 import (
-	"errors"
-	"net"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -19,7 +17,7 @@ func PeriodicWrite(c *gin.Context, interval time.Duration, get func() (any, erro
 	}
 	defer manager.Close()
 	err = manager.PeriodicWrite(interval, get, deduplicate...)
-	if err != nil && !errors.Is(err, net.ErrClosed) {
+	if err != nil {
 		c.Error(apitypes.InternalServerError(err, "failed to write to websocket"))
 	}
 }

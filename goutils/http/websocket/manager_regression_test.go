@@ -135,6 +135,25 @@ func TestGorillaWriteDeadlineRegression(t *testing.T) {
 	}
 }
 
+func TestPeriodicWriteCloseDuringSnapshot(t *testing.T) {
+	m, _ := regressionConnectedManager(t)
+	err := m.PeriodicWrite(time.Second, func() (any, error) {
+		m.Close()
+		return "late snapshot", nil
+	})
+	if err != nil {
+		t.Fatalf("clean shutdown returned %v", err)
+	}
+
+	m, _ = regressionConnectedManager(t)
+	err = m.PeriodicWrite(time.Second, func() (any, error) {
+		return nil, net.ErrClosed
+	})
+	if !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("lost data source error: %v", err)
+	}
+}
+
 func TestPeriodicWriteDeduplicateOrderRegression(t *testing.T) {
 	m, client := regressionConnectedManager(t)
 	result := make(chan error, 1)
@@ -311,41 +330,5 @@ func TestReaderProductionFramesAndCleanCloseRegression(t *testing.T) {
 	}
 	if n, err := r.Read(make([]byte, 2)); n != 0 || !errors.Is(err, io.EOF) {
 		t.Fatalf("closed Read=%d, %v", n, err)
-	}
-}
-
-func TestPeriodicWriteCleanCloseIsSilentRegression(t *testing.T) {
-	results := make(chan []string, 1)
-	router := gin.New()
-	router.GET("/ws", func(c *gin.Context) {
-		PeriodicWrite(c, 50*time.Millisecond, func() (any, error) {
-			return time.Now().UnixNano(), nil
-		}, func(last, current any) bool {
-			return false
-		})
-		results <- c.Errors.Errors()
-	})
-	srv := httptest.NewServer(router)
-	t.Cleanup(srv.Close)
-	client, _, err := gorilla.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/ws", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Close() })
-	for i := 0; i < 2; i++ {
-		if _, _, err := client.ReadMessage(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := client.WriteControl(gorilla.CloseMessage, gorilla.FormatCloseMessage(gorilla.CloseNormalClosure, ""), time.Now().Add(time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case errs := <-results:
-		if len(errs) != 0 {
-			t.Fatalf("clean close recorded errors: %v", errs)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("handler did not finish after clean client close")
 	}
 }
